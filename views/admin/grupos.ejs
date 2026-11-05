@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Grupos y edades - TastyApp</title>
+    <%- include('../partials/head.ejs') -%>
+    <style>
+        .group-card { border-left: 4px solid #0d6efd; }
+        .group-card.no-manager { border-left-color: #ffc107; }
+        .minor-table td { vertical-align: middle; }
+    </style>
+</head>
+<body class="bg-light">
+<%- include('../partials/navbar.ejs') -%>
+<main class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <p class="text-primary fw-semibold mb-1">Administración</p>
+            <h1 class="fw-bold mb-1">Grupos y edades</h1>
+            <p class="text-muted mb-0">Catálogo de los cuatro grupos y asignación de un encargado por grupo.</p>
+        </div>
+        <a href="/admin/menores" class="btn btn-outline-secondary">Volver a menores</a>
+    </div>
+
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle me-1"></i>
+        La relación es 1:1: cada grupo tiene un encargado y cada encargado atiende un solo grupo.
+        Al asignar un encargado a un grupo nuevo, se libera del grupo anterior.
+    </div>
+
+    <div class="row g-4 mb-5">
+        <% grupos.forEach((grupo) => { %>
+            <div class="col-md-6 col-xl-3">
+                <div class="card h-100 shadow-sm border-0 group-card <%= grupo.encargado_user_id ? '' : 'no-manager' %>">
+                    <div class="card-body d-flex flex-column">
+                        <span class="badge bg-primary align-self-start mb-2"><%= grupo.clave %></span>
+                        <h2 class="h5"><%= grupo.nombre %></h2>
+                        <p class="text-muted small mb-2">Rango: <%= grupo.edad_min_meses %> a <%= grupo.edad_max_meses %> meses</p>
+                        <p class="mb-3">
+                            <i class="bi bi-people me-1"></i>
+                            <strong><%= grupo.total_activos %></strong> menor<%= Number(grupo.total_activos) === 1 ? '' : 'es' %> activo<%= Number(grupo.total_activos) === 1 ? '' : 's' %>
+                        </p>
+                        <div class="mt-auto">
+                            <p class="small mb-1">
+                                Encargado:
+                                <strong><%= grupo.encargado_nombre || 'Sin asignar' %></strong>
+                            </p>
+                            <form class="assign-manager-form" data-grupo="<%= grupo.id %>">
+                                <div class="input-group input-group-sm">
+                                    <select class="form-select" name="encargado_user_id">
+                                        <option value="">Sin asignar</option>
+                                        <% encargados.forEach((encargado) => { %>
+                                            <option value="<%= encargado.id %>" <%= grupo.encargado_user_id === encargado.id ? 'selected' : '' %>>
+                                                <%= encargado.name %><%= encargado.grupo_asignado && encargado.grupo_asignado !== grupo.clave ? ` (${encargado.grupo_asignado})` : '' %>
+                                            </option>
+                                        <% }); %>
+                                    </select>
+                                    <button class="btn btn-primary" type="submit">Guardar</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        <% }); %>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h5 mb-0">Menores y grupo</h2>
+                <p class="text-muted small mb-0">Solo el rol administrativo puede mover menores entre grupos.</p>
+            </div>
+            <span class="badge bg-secondary"><%= menores.length %> menor<%= menores.length === 1 ? '' : 'es' %></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 minor-table">
+                <thead class="table-light">
+                    <tr>
+                        <th>Menor</th>
+                        <th>Edad</th>
+                        <th>Grupo actual</th>
+                        <th>Grupo por edad</th>
+                        <th>Alerta de egreso</th>
+                        <th>Mover a</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (!menores.length) { %>
+                        <tr><td colspan="6" class="text-center text-muted py-4">No hay menores activos para asignar.</td></tr>
+                    <% } %>
+                    <% menores.forEach((menor) => { %>
+                        <tr>
+                            <td>
+                                <a href="/admin/menores/<%= menor.id %>" class="text-decoration-none fw-semibold"><%= menor.nombre %></a>
+                                <% if (Number(menor.estado) === 0) { %><span class="badge bg-secondary ms-1">Inactivo</span><% } %>
+                            </td>
+                            <td><%= menor.edadTexto %></td>
+                            <td>
+                                <% if (menor.grupo_clave) { %>
+                                    <span class="badge bg-primary"><%= menor.grupo_clave %></span>
+                                <% } else { %>
+                                    <span class="text-muted">Sin grupo</span>
+                                <% } %>
+                            </td>
+                            <td>
+                                <% if (menor.grupoSugerido) { %>
+                                    <span class="badge bg-light text-dark border"><%= menor.grupoSugerido %></span>
+                                <% } else { %>
+                                    <span class="badge bg-danger">4 años o más</span>
+                                <% } %>
+                            </td>
+                            <td>
+                                <% if (menor.edadMeses >= 36 && menor.egreso) { %>
+                                    <span class="badge <%= menor.egreso.estado === 'egreso_kinder' ? 'bg-danger' : 'bg-warning text-dark' %>">
+                                        <%= menor.egreso.mensaje %>
+                                    </span>
+                                <% } else { %>
+                                    <span class="text-muted">—</span>
+                                <% } %>
+                            </td>
+                            <td>
+                                <form class="move-minor-form d-flex gap-2" data-menor="<%= menor.id %>">
+                                    <select class="form-select form-select-sm" name="grupo_id" required>
+                                        <option value="">Seleccionar grupo</option>
+                                        <% grupos.forEach((grupo) => { %>
+                                            <option value="<%= grupo.id %>" <%= Number(menor.grupo_id) === grupo.id ? 'selected' : '' %>>
+                                                <%= grupo.clave %>
+                                            </option>
+                                        <% }); %>
+                                    </select>
+                                    <button class="btn btn-sm btn-outline-primary text-nowrap" type="submit">Mover</button>
+                                </form>
+                            </td>
+                        </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+<%- include('../partials/footer.ejs') -%>
+<script>
+    document.querySelectorAll('.assign-manager-form').forEach((form) => {
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const response = await fetch(`/admin/grupos/${form.dataset.grupo}/asignar-encargado`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ encargado_user_id: form.encargado_user_id.value })
+            });
+            const result = await response.json();
+            await Swal.fire(result.success ? 'Grupo actualizado' : 'No se pudo asignar', result.message || result.error, result.success ? 'success' : 'error');
+            if (result.success) window.location.reload();
+        });
+    });
+
+    document.querySelectorAll('.move-minor-form').forEach((form) => {
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const response = await fetch(`/admin/menores/${form.dataset.menor}/asignar-grupo`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ grupo_id: form.grupo_id.value })
+            });
+            const result = await response.json();
+            await Swal.fire(result.success ? 'Menor movido' : 'No se pudo mover', result.message || result.error, result.success ? 'success' : 'error');
+            if (result.success) window.location.reload();
+        });
+    });
+</script>
+</body>
+</html>

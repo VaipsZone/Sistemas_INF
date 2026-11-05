@@ -28,10 +28,10 @@
         <div class="card shadow-sm border-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light"><tr><th>Nombre</th><th>CURP</th><th>Fecha de nacimiento</th><th>Familia</th><th>ID</th><th>Estado</th><th></th></tr></thead>
+                    <thead class="table-light"><tr><th>Nombre</th><th>CURP</th><th>Fecha de nacimiento</th><th>Edad</th><th>Grupo</th><th>Familia</th><th>ID</th><th>Estado</th><th></th></tr></thead>
                     <tbody>
                     <% if (!menores.length) { %>
-                        <tr><td colspan="7" class="text-center py-5">
+                        <tr><td colspan="9" class="text-center py-5">
                             <i class="bi bi-person-vcard fs-1 text-secondary"></i>
                             <p class="text-dark fw-semibold mt-3 mb-1">Aún no hay menores registrados</p>
                             <p class="text-muted mb-0">Utiliza “Registrar menor” para agregar el primer registro.</p>
@@ -40,7 +40,15 @@
                     <% menores.forEach((menor) => { %>
                         <tr>
                             <td><a href="/admin/menores/<%= menor.id %>"><%= menor.nombre %> <%= menor.apellido_pat %> <%= menor.apellido_mat %></a></td>
-                            <td><%= menor.curp %></td><td><%= String(menor.fecha_nacimiento).slice(0, 10) %></td>
+                            <td><%= menor.curp %></td><td><%= menor.fecha_nacimiento %></td>
+                            <td><%= menor.edadTexto %></td>
+                            <td>
+                                <% if (menor.grupo_clave) { %>
+                                    <span class="badge bg-primary"><%= menor.grupo_clave %></span>
+                                <% } else { %>
+                                    <span class="text-muted">Sin grupo</span>
+                                <% } %>
+                            </td>
                             <td><%= menor.familia || 'Sin familia asignada' %></td>
                             <td>
                                 <span class="badge <%= Number(menor.id_gratuito) === 1 ? 'bg-success text-white' : 'bg-warning text-dark' %>">
@@ -48,11 +56,16 @@
                                 </span>
                             </td>
                             <td>
-                                <span class="badge <%= Number(menor.activo) === 1 ? 'bg-primary text-white' : 'bg-secondary text-white' %>">
-                                    <%= Number(menor.activo) === 1 ? 'Activo' : 'Inactivo' %>
+                                <span class="badge <%= Number(menor.estado) === 1 ? 'bg-primary text-white' : (Number(menor.estado) === 2 ? 'bg-danger text-white' : 'bg-secondary text-white') %>">
+                                    <%= menor.estado_label %>
                                 </span>
                             </td>
-                            <td><a class="btn btn-sm btn-outline-primary" href="/admin/menores/<%= menor.id %>/editar">Editar</a></td>
+                            <td class="text-nowrap">
+                                <a class="btn btn-sm btn-outline-secondary" href="/admin/menores/<%= menor.id %>">Ver</a>
+                                <% if (Number(menor.estado) !== 2) { %>
+                                    <a class="btn btn-sm btn-outline-primary" href="/admin/menores/<%= menor.id %>/editar">Editar</a>
+                                <% } %>
+                            </td>
                         </tr>
                     <% }); %>
                     </tbody>

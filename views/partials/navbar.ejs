@@ -14,8 +14,10 @@
                 <% if (currentUser?.role === 'administrativo') { %>
                     <li class="nav-item"><a class="nav-link" href="/admin/dashboard"><i class="bi bi-people me-1"></i>Usuarios</a></li>
                     <li class="nav-item"><a class="nav-link" href="/admin/menores"><i class="bi bi-person-vcard me-1"></i>Menores</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/admin/grupos"><i class="bi bi-diagram-3 me-1"></i>Grupos</a></li>
                 <% } %>
                 <% if (currentUser?.role === 'encargado') { %>
+                    <li class="nav-item"><a class="nav-link" href="/encargado/grupo"><i class="bi bi-people me-1"></i>Mi grupo</a></li>
                     <li class="nav-item"><a class="nav-link" href="/encargado/autorizaciones"><i class="bi bi-check2-square me-1"></i>Autorizaciones</a></li>
                 <% } %>
                 <% if (currentUser?.role === 'tutor') { %>

@@ -18,7 +18,8 @@
   "type": "module",
   "main": "main.js",
   "scripts": {
-    "dev": "nodemon main.js"
+    "dev": "nodemon main.js",
+    "test": "node --test"
   },
   "dependencies": {
     "better-auth": "^1.7.10",

@@ -138,6 +138,6 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
-# Markdown files for documentation
-ROADMAP.md
-Changes_Sprint1.md
+# Markdown documentation (README stays tracked)
+*.md
+!README.md

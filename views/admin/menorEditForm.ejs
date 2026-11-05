@@ -15,8 +15,13 @@
             <div class="col-md-4"><label class="form-label">Apellido paterno</label><input class="form-control" name="apellido_pat" value="<%= menor.apellido_pat %>" required></div>
             <div class="col-md-4"><label class="form-label">Apellido materno</label><input class="form-control" name="apellido_mat" value="<%= menor.apellido_mat %>" required></div>
             <div class="col-md-4"><label class="form-label">CURP</label><input class="form-control" name="curp" value="<%= menor.curp %>" minlength="18" maxlength="18" required></div>
-            <div class="col-md-4"><label class="form-label">Fecha de nacimiento</label><input type="date" class="form-control" name="fecha_nacimiento" value="<%= String(menor.fecha_nacimiento).slice(0, 10) %>" required></div>
+            <div class="col-md-4"><label class="form-label">Fecha de nacimiento</label><input type="date" class="form-control" name="fecha_nacimiento" value="<%= menor.fecha_nacimiento %>" required></div>
             <div class="col-md-4"><label class="form-label">Familia</label><input class="form-control" name="familia" value="<%= menor.familia %>" required></div>
+        </div>
+        <div class="alert alert-light border mt-3 mb-0 small">
+            Grupo actual: <strong><%= menor.grupo_clave || 'Sin grupo' %></strong>.
+            El grupo se recalcula por edad solo si cambias la fecha de nacimiento. Para moverlo manualmente usa
+            <a href="/admin/grupos">Grupos y edades</a>.
         </div>
         <hr class="my-4">
         <div class="d-flex justify-content-between align-items-center"><h5>Tutores</h5><span class="text-muted small">Debe conservar al menos un tutor principal</span></div>

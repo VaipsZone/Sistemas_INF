@@ -26,7 +26,7 @@ export const getTutorDashboard = async (req, res) => {
                    ) AS puede_recoger_hoy
             FROM menor_tutor mt
             JOIN menor m ON m.id = mt.menor_id
-            WHERE mt.tutor_id = ? AND m.activo = 1
+            WHERE mt.tutor_id = ? AND m.estado = 1
             ORDER BY nombre
         `, [tutor.id, tutor.id]);
         const [relaciones] = await connection.query(`
@@ -70,9 +70,9 @@ export const createTutorAuthorization = async (req, res) => {
             WHERE menor_id = ? AND tutor_id = ? AND es_principal = 1
         `, [menorId, tutor.id]);
         if (!principal.length) return res.status(403).json({ error: "Solo el tutor principal puede gestionar autorizaciones" });
-        const [minor] = await connection.query("SELECT activo FROM menor WHERE id = ?", [menorId]);
+        const [minor] = await connection.query("SELECT estado FROM menor WHERE id = ?", [menorId]);
         if (!minor.length) return res.status(404).json({ error: "Menor no encontrado" });
-        if (!minor[0].activo) return res.status(409).json({ error: "El menor está inactivo" });
+        if (Number(minor[0].estado) !== 1) return res.status(409).json({ error: "El menor está inactivo o dado de baja" });
         const [relation] = await connection.query(
             "SELECT 1 FROM menor_tutor WHERE menor_id = ? AND tutor_id = ?", [menorId, tutorId]
         );

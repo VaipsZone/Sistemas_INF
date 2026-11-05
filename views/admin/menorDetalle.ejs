@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Detalle del menor - TastyApp</title>
+    <%- include('../partials/head.ejs') -%>
+</head>
+<body class="bg-light">
+<%- include('../partials/navbar.ejs') -%>
+<main class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <a href="/admin/menores" class="text-decoration-none">&larr; Volver a menores</a>
+            <h1 class="fw-bold mt-2 mb-1"><%= menor.nombre %> <%= menor.apellido_pat %> <%= menor.apellido_mat %></h1>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <span class="badge <%= Number(menor.estado) === 1 ? 'bg-primary' : (Number(menor.estado) === 2 ? 'bg-danger' : 'bg-secondary') %>">
+                    <%= menor.estado_label %>
+                </span>
+                <span class="badge <%= Number(menor.id_gratuito) === 1 ? 'bg-success' : 'bg-warning text-dark' %>">
+                    ID <%= Number(menor.id_gratuito) === 1 ? 'gratuito' : 'con costo' %>
+                </span>
+                <% if (menor.grupo_clave) { %>
+                    <span class="badge bg-dark"><%= menor.grupo_clave %></span>
+                <% } %>
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <% if (puedeEditar) { %>
+                <a href="/admin/menores/<%= menor.id %>/editar" class="btn btn-outline-primary">Editar</a>
+                <button type="button" class="btn btn-danger" id="bajaButton">Dar de baja</button>
+            <% } else { %>
+                <button type="button" class="btn btn-success" id="reinscribirButton">Reinscribir</button>
+            <% } %>
+        </div>
+    </div>
+
+    <% if (avisoBaja || !puedeEditar) { %>
+        <div class="alert alert-warning">
+            <i class="bi bi-lock me-1"></i>
+            El menor está dado de baja. La información es de solo lectura y se conserva como historial.
+            Para volver a editarlo, usa <strong>Reinscribir</strong>.
+        </div>
+    <% } %>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white"><h2 class="h5 mb-0">Datos del menor</h2></div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-sm-6"><span class="text-muted small d-block">CURP</span><strong><%= menor.curp %></strong></div>
+                        <div class="col-sm-6"><span class="text-muted small d-block">Fecha de nacimiento</span><strong><%= menor.fecha_nacimiento %></strong></div>
+                        <div class="col-sm-6"><span class="text-muted small d-block">Edad actual</span><strong><%= menor.edadTexto %></strong></div>
+                        <div class="col-sm-6"><span class="text-muted small d-block">Familia</span><strong><%= menor.familia %></strong></div>
+                        <div class="col-sm-6"><span class="text-muted small d-block">Grupo</span><strong><%= menor.grupo_nombre || 'Sin grupo asignado' %></strong></div>
+                        <div class="col-sm-6"><span class="text-muted small d-block">Grupo por edad</span><strong><%= menor.grupoSugerido || '4 años o más' %></strong></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0 mt-4">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h2 class="h5 mb-0">Tutores</h2>
+                    <span class="badge bg-secondary"><%= tutores.length %></span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light"><tr><th>Nombre</th><th>Parentesco</th><th>Teléfono</th><th>Email</th></tr></thead>
+                        <tbody>
+                        <% if (!tutores.length) { %>
+                            <tr><td colspan="4" class="text-center text-muted py-4">Sin tutores registrados.</td></tr>
+                        <% } %>
+                        <% tutores.forEach((tutor) => { %>
+                            <tr>
+                                <td>
+                                    <%= tutor.nombre %> <%= tutor.apellido_pat %> <%= tutor.apellido_mat %>
+                                    <% if (Number(tutor.es_principal) === 1) { %><span class="badge bg-primary ms-1">Principal</span><% } %>
+                                </td>
+                                <td><%= tutor.tipo_parentesco %></td>
+                                <td><%= tutor.telefono %></td>
+                                <td><%= tutor.email %></td>
+                            </tr>
+                        <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white"><h2 class="h5 mb-0">Regla de 4 años y verano</h2></div>
+                <div class="card-body">
+                    <% if (menor.egreso) { %>
+                        <div class="alert <%= menor.egreso.estado === 'egreso_kinder' ? 'alert-danger' : 'alert-warning' %> mb-3">
+                            <strong><%= menor.egreso.mensaje %></strong>
+                        </div>
+                        <p class="mb-1"><span class="text-muted small">Cumple 4 años:</span> <%= menor.egreso.cumpleCuatro %></p>
+                        <p class="mb-0"><span class="text-muted small">Corte de agosto:</span> <%= menor.egreso.fechaLimite %></p>
+                    <% } else { %>
+                        <p class="text-muted mb-0">No hay una fecha de nacimiento válida para calcular la regla.</p>
+                    <% } %>
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0 mt-4">
+                <div class="card-header bg-white"><h2 class="h5 mb-0">Historial de estatus</h2></div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light"><tr><th>Fecha</th><th>Cambio</th><th>Motivo</th><th>Usuario</th></tr></thead>
+                        <tbody>
+                        <% if (!historial.length) { %>
+                            <tr><td colspan="4" class="text-center text-muted py-4">Sin bajas ni reinscripciones registradas.</td></tr>
+                        <% } %>
+                        <% historial.forEach((registro) => { %>
+                            <tr>
+                                <td class="small"><%= registro.fecha %></td>
+                                <td class="small"><%= registro.estado_anterior_label %> &rarr; <%= registro.estado_nuevo_label %></td>
+                                <td class="small"><%= registro.motivo %></td>
+                                <td class="small"><%= registro.usuario || 'Sistema' %></td>
+                            </tr>
+                        <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0 mt-4">
+                <div class="card-body">
+                    <p class="mb-2 fw-semibold">Asignación de grupo</p>
+                    <p class="text-muted small mb-0">El grupo se calcula automáticamente por la edad. El administrativo puede mover al menor desde <a href="/admin/grupos">Grupos y edades</a>.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+<%- include('../partials/footer.ejs') -%>
+<script>
+    const pedirMotivo = async (titulo, texto) => {
+        const result = await Swal.fire({
+            title: titulo,
+            input: 'textarea',
+            inputLabel: 'Motivo (mínimo 3 caracteres)',
+            inputPlaceholder: texto,
+            inputAttributes: { 'aria-label': 'Motivo' },
+            showCancelButton: true,
+            confirmButtonText: 'Confirmar',
+            cancelButtonText: 'Cancelar',
+            inputValidator: (value) => (!value || value.trim().length < 3) ? 'Escribe un motivo de al menos 3 caracteres.' : undefined
+        });
+        return result.isConfirmed ? result.value.trim() : null;
+    };
+
+    const ejecutarAccion = async (url, motivo, tituloExito) => {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ motivo })
+        });
+        const result = await response.json();
+        await Swal.fire(result.success ? tituloExito : 'No se pudo completar', result.message || result.error, result.success ? 'success' : 'error');
+        if (result.success) window.location.reload();
+    };
+
+    document.getElementById('bajaButton')?.addEventListener('click', async () => {
+        const motivo = await pedirMotivo('Dar de baja al menor', 'Ej. Cambio de domicilio, egreso a Kinder');
+        if (motivo) await ejecutarAccion('/admin/menores/<%= menor.id %>/baja', motivo, 'Baja registrada');
+    });
+
+    document.getElementById('reinscribirButton')?.addEventListener('click', async () => {
+        const motivo = await pedirMotivo('Reinscribir al menor', 'Ej. Reingreso solicitado por la familia');
+        if (motivo) await ejecutarAccion('/admin/menores/<%= menor.id %>/reinscribir', motivo, 'Reinscripción registrada');
+    });
+</script>
+</body>
+</html>

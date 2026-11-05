@@ -24,7 +24,17 @@
                         <div class="card-body p-4"><i class="bi bi-person-vcard fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Menores</h3><p class="text-muted mb-0">Registra familias, menores y tutores.</p></div>
                     </a>
                 </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/admin/grupos" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-diagram-3 fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Grupos y edades</h3><p class="text-muted mb-0">Asigna encargados y mueve menores entre grupos.</p></div>
+                    </a>
+                </div>
             <% } else if (role === 'encargado') { %>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/encargado/grupo" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-people fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Mi grupo</h3><p class="text-muted mb-0">Consulta los menores del grupo que tienes asignado.</p></div>
+                    </a>
+                </div>
                 <div class="col-md-6 col-xl-4">
                     <a href="/encargado/autorizaciones" class="card h-100 text-decoration-none shadow-sm border-0">
                         <div class="card-body p-4"><i class="bi bi-check2-square fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Autorizaciones</h3><p class="text-muted mb-0">Valida la recolección de menores del día.</p></div>

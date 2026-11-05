@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import mysql from 'mysql2/promise';
+import { GRUPOS } from '../lib/edad.js';
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
@@ -35,6 +36,15 @@ const hasIndex = async (connection, table, index) => {
     `SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?`,
     [table, index]
+  );
+  return rows.length > 0;
+};
+
+const tableExists = async (connection, table) => {
+  const [rows] = await connection.query(
+    `SELECT 1 FROM INFORMATION_SCHEMA.TABLES
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
+    [table]
   );
   return rows.length > 0;
 };
@@ -96,7 +106,7 @@ export const ensureSprint1Schema = async () => {
         curp VARCHAR(18) NOT NULL,
         fecha_nacimiento DATE NOT NULL,
         familia_id INT NOT NULL,
-        activo BOOLEAN NOT NULL DEFAULT TRUE,
+        estado tinyint NOT NULL DEFAULT 1,
         id_gratuito BOOLEAN NOT NULL DEFAULT TRUE,
         PRIMARY KEY (id),
         UNIQUE KEY menor_curp_unique (curp),
@@ -181,6 +191,100 @@ export const ensureSprint1Schema = async () => {
         PRIMARY KEY (id),
         FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE CASCADE,
         FOREIGN KEY (tutor_id) REFERENCES tutores(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+  } finally {
+    connection.release();
+  }
+};
+
+export const ensureSprint2Schema = async () => {
+  const connection = await pool.getConnection();
+  try {
+    const gruposExiste = await tableExists(connection, "grupos");
+    const gruposEsNuevo = gruposExiste && (await hasColumn(connection, "grupos", "clave"));
+
+    if (gruposExiste && !gruposEsNuevo) {
+      // La tabla grupos del intento anterior nunca fue usada por la aplicación.
+      // Se reemplaza por el catálogo simple del Sprint 2.
+      await connection.query("SET FOREIGN_KEY_CHECKS = 0");
+      try {
+        await connection.query("DROP TABLE IF EXISTS menor_grupo");
+        await connection.query("DROP TABLE IF EXISTS encargado_grupo");
+        await connection.query("DROP TABLE IF EXISTS grupos");
+      } finally {
+        await connection.query("SET FOREIGN_KEY_CHECKS = 1");
+      }
+    }
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS grupos (
+        id INT NOT NULL AUTO_INCREMENT,
+        clave VARCHAR(10) NOT NULL,
+        nombre VARCHAR(100) NOT NULL,
+        edad_min_meses INT NOT NULL,
+        edad_max_meses INT NOT NULL,
+        encargado_user_id VARCHAR(36) NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY grupo_clave_unique (clave),
+        UNIQUE KEY grupo_encargado_unique (encargado_user_id),
+        CONSTRAINT grupo_encargado_fk
+          FOREIGN KEY (encargado_user_id) REFERENCES user(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+
+    for (const grupo of GRUPOS) {
+      await connection.query(`
+        INSERT INTO grupos (clave, nombre, edad_min_meses, edad_max_meses)
+        VALUES (?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          nombre = VALUES(nombre),
+          edad_min_meses = VALUES(edad_min_meses),
+          edad_max_meses = VALUES(edad_max_meses)
+      `, [grupo.clave, grupo.nombre, grupo.edadMinMeses, grupo.edadMaxMeses]);
+    }
+
+    const menorTieneGrupo = await hasColumn(connection, "menor", "grupo_id");
+    if (!menorTieneGrupo) {
+      await connection.query("ALTER TABLE menor ADD COLUMN grupo_id INT NULL");
+
+      // Asigna el grupo por edad a los menores que ya existían.
+      await connection.query(`
+        UPDATE menor m
+        JOIN grupos g
+          ON TIMESTAMPDIFF(MONTH, m.fecha_nacimiento, CURDATE())
+             BETWEEN g.edad_min_meses AND g.edad_max_meses
+        SET m.grupo_id = g.id
+        WHERE m.grupo_id IS NULL
+      `);
+
+      // El Sprint 1 no tenía una acción para inactivar menores: el estado 0
+      // solo era el valor por defecto al crear el registro. Se activan una vez.
+      await connection.query("UPDATE menor SET estado = 1 WHERE estado = 0");
+    }
+
+    if (!(await hasIndex(connection, "menor", "menor_grupo_idx"))) {
+      await connection.query("ALTER TABLE menor ADD KEY menor_grupo_idx (grupo_id)");
+    }
+    if (!(await hasConstraint(connection, "menor", "menor_grupo_fk"))) {
+      await connection.query(
+        "ALTER TABLE menor ADD CONSTRAINT menor_grupo_fk FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE SET NULL"
+      );
+    }
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS historial_estatus_menor (
+        id INT NOT NULL AUTO_INCREMENT,
+        menor_id INT NOT NULL,
+        estado_anterior TINYINT NOT NULL,
+        estado_nuevo TINYINT NOT NULL,
+        motivo VARCHAR(255) NOT NULL,
+        usuario_id VARCHAR(36) NULL,
+        fecha TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY historial_menor_idx (menor_id),
+        FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE CASCADE,
+        FOREIGN KEY (usuario_id) REFERENCES user(id) ON DELETE SET NULL
       ) ENGINE=InnoDB
     `);
   } finally {
