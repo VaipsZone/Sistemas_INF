@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Dashboard de Enfermería - TastyApp</title>
+    <%- include('../partials/head.ejs') -%>
+    <style>
+        .kpi-card { border-left: 4px solid #0d6efd; }
+        .kpi-icon { width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; }
+    </style>
+</head>
+<body class="bg-light">
+<%- include('../partials/navbar.ejs') -%>
+<main class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <p class="text-primary fw-semibold mb-1">Sprint 4 · Enfermería y comedor</p>
+            <h1 class="fw-bold mb-1">Dashboard de Enfermería</h1>
+            <p class="text-muted mb-0">Resumen del día: reportes de salud, medicamentos, somatometrías e insumos.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-dark align-self-center"><%= hoy %></span>
+            <% if (contexto?.alcance === 'todos') { %>
+                <span class="badge bg-primary align-self-center">Todos los menores</span>
+            <% } else if (grupo) { %>
+                <span class="badge bg-primary align-self-center"><%= grupo.clave %></span>
+            <% } %>
+            <a href="/menu" class="btn btn-outline-secondary btn-sm">Volver al menú</a>
+        </div>
+    </div>
+
+    <% if (contexto?.alcance === 'grupo' && !grupo) { %>
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            No tienes un grupo asignado. Un administrativo debe asignarte uno para ver este resumen.
+        </div>
+    <% } %>
+
+    <div class="row g-3 mb-5">
+        <div class="col-sm-6 col-lg-4 col-xl">
+            <div class="card shadow-sm border-0 kpi-card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <p class="text-muted small text-uppercase mb-1">Pendientes</p>
+                            <h2 class="fw-bold mb-0"><%= kpis.pendientes %></h2>
+                        </div>
+                        <span class="kpi-icon rounded-circle bg-primary bg-opacity-10 text-primary">
+                            <i class="bi bi-clipboard2-pulse fs-4"></i>
+                        </span>
+                    </div>
+                    <p class="small text-muted mb-0 mt-2">Reportes de salud por atender.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-4 col-xl">
+            <div class="card shadow-sm border-0 kpi-card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <p class="text-muted small text-uppercase mb-1">En atención</p>
+                            <h2 class="fw-bold mb-0"><%= kpis.enAtencion %></h2>
+                        </div>
+                        <span class="kpi-icon rounded-circle bg-warning bg-opacity-10 text-warning">
+                            <i class="bi bi-heart-pulse fs-4"></i>
+                        </span>
+                    </div>
+                    <p class="small text-muted mb-0 mt-2">Reportes tomados sin cerrar.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-4 col-xl">
+            <div class="card shadow-sm border-0 kpi-card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <p class="text-muted small text-uppercase mb-1">Atendidos hoy</p>
+                            <h2 class="fw-bold mb-0"><%= kpis.atendidosHoy %></h2>
+                        </div>
+                        <span class="kpi-icon rounded-circle bg-success bg-opacity-10 text-success">
+                            <i class="bi bi-activity fs-4"></i>
+                        </span>
+                    </div>
+                    <p class="small text-muted mb-0 mt-2">
+                        <strong><%= kpis.menoresAtendidosHoy %></strong> de <%= kpis.totalMenores %> menores atendidos.
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-4 col-xl">
+            <div class="card shadow-sm border-0 kpi-card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <p class="text-muted small text-uppercase mb-1">Medicamentos hoy</p>
+                            <h2 class="fw-bold mb-0"><%= kpis.medicamentosHoy %></h2>
+                        </div>
+                        <span class="kpi-icon rounded-circle bg-info bg-opacity-10 text-info">
+                            <i class="bi bi-capsule fs-4"></i>
+                        </span>
+                    </div>
+                    <p class="small text-muted mb-0 mt-2">
+                        <strong><%= kpis.medicamentosPendientes %></strong> pendiente<%= Number(kpis.medicamentosPendientes) === 1 ? '' : 's' %> de devolución.
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-4 col-xl">
+            <div class="card shadow-sm border-0 kpi-card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <p class="text-muted small text-uppercase mb-1">Insumos bajos</p>
+                            <h2 class="fw-bold mb-0"><%= kpis.insumosBajos %></h2>
+                        </div>
+                        <span class="kpi-icon rounded-circle bg-danger bg-opacity-10 text-danger">
+                            <i class="bi bi-exclamation-triangle fs-4"></i>
+                        </span>
+                    </div>
+                    <p class="small text-muted mb-0 mt-2">Insumos por debajo del mínimo.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h2 class="h5 mb-0">Reportes por atender</h2>
+                        <p class="text-muted small mb-0">Reportes de salud pendientes o en atención.</p>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-danger"><%= reportesPendientes.length %></span>
+                        <a href="/enfermeria/reportes" class="btn btn-sm btn-outline-primary">Ver todos</a>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Menor</th>
+                                <th>Síntomas</th>
+                                <th>Reportó</th>
+                                <th>Fecha</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <% if (!reportesPendientes.length) { %>
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4">
+                                    <i class="bi bi-emoji-smile me-1"></i>
+                                    No hay reportes pendientes. ¡Buen trabajo!
+                                </td>
+                            </tr>
+                        <% } %>
+                        <% reportesPendientes.forEach((reporte) => { %>
+                            <tr>
+                                <td>
+                                    <span class="fw-semibold"><%= reporte.menor %></span>
+                                    <div class="small text-muted"><%= reporte.grupo_clave || 'Sin grupo' %></div>
+                                </td>
+                                <td>
+                                    <div class="small"><%= reporte.sintomasTexto || '—' %></div>
+                                    <% if (reporte.descripcion) { %>
+                                        <div class="small text-muted"><%= reporte.descripcion %></div>
+                                    <% } %>
+                                </td>
+                                <td class="small"><%= reporte.reportado_por_nombre || '—' %></td>
+                                <td class="small text-muted text-nowrap"><%= reporte.fecha_reporte || '—' %></td>
+                                <td>
+                                    <span class="badge <%= reporte.estadoBadge %>"><%= reporte.estadoLabel %></span>
+                                </td>
+                            </tr>
+                        <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h2 class="h5 mb-0">Somatometrías pendientes</h2>
+                        <p class="text-muted small mb-0">Menores sin medición reciente.</p>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-warning text-dark"><%= kpis.somatometriasPendientes %></span>
+                        <a href="/enfermeria/somatometrias" class="btn btn-sm btn-outline-primary">Registrar</a>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Menor</th>
+                                <th>Última</th>
+                                <th class="text-end">Días</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <% if (!somatometriasPendientes.length) { %>
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-4">
+                                    <i class="bi bi-check2-circle me-1"></i>
+                                    Todas las somatometrías están al día.
+                                </td>
+                            </tr>
+                        <% } %>
+                        <% somatometriasPendientes.forEach((pendiente) => { %>
+                            <%
+                                const dias = pendiente.dias;
+                                const badgeClase = (dias === null || dias === undefined || Number(dias) > 30)
+                                    ? 'bg-danger'
+                                    : (Number(dias) >= 15 ? 'bg-warning text-dark' : 'bg-success');
+                            %>
+                            <tr>
+                                <td>
+                                    <span class="fw-semibold"><%= pendiente.menor %></span>
+                                    <div class="small text-muted"><%= pendiente.grupo_clave || 'Sin grupo' %></div>
+                                </td>
+                                <td class="small text-muted text-nowrap"><%= pendiente.ultima_fecha || 'Sin registro' %></td>
+                                <td class="text-end">
+                                    <span class="badge <%= badgeClase %>"><%= pendiente.diasTexto || 'Sin medición' %></span>
+                                </td>
+                            </tr>
+                        <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mt-4">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h2 class="h5 mb-1">Accesos rápidos</h2>
+                    <p class="text-muted small mb-0">Continúa con las tareas del módulo de enfermería.</p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/enfermeria/reportes" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-clipboard2-pulse me-1"></i>Reportes
+                    </a>
+                    <a href="/enfermeria/somatometrias" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-activity me-1"></i>Somatometrías
+                    </a>
+                    <a href="/medicamentos" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-capsule me-1"></i>Medicamentos
+                    </a>
+                    <a href="/insumos" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-box-seam me-1"></i>Insumos
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<%- include('../partials/footer.ejs') -%>
+</body>
+</html>

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Somatometrías - TastyApp</title>
+    <%- include('../partials/head.ejs') -%>
+    <style>
+        .form-card { border-left: 4px solid #0d6efd; }
+    </style>
+</head>
+<body class="bg-light">
+<%- include('../partials/navbar.ejs') -%>
+<main class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <p class="text-primary fw-semibold mb-1">Sprint 4 · Enfermería y comedor</p>
+            <h1 class="fw-bold mb-1">Somatometrías</h1>
+            <p class="text-muted mb-0">Registra peso y estatura de los menores y revisa su evolución.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-dark align-self-center"><%= hoy %></span>
+            <% if (contexto?.alcance === 'todos') { %>
+                <span class="badge bg-primary align-self-center">Todos los menores</span>
+            <% } else if (grupo) { %>
+                <span class="badge bg-primary align-self-center"><%= grupo.clave %></span>
+            <% } %>
+            <a href="/enfermeria/dashboard" class="btn btn-outline-secondary btn-sm">Dashboard</a>
+            <a href="/menu" class="btn btn-outline-secondary btn-sm">Volver al menú</a>
+        </div>
+    </div>
+
+    <% if (contexto?.alcance === 'grupo' && !grupo) { %>
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            No tienes un grupo asignado. Un administrativo debe asignarte uno para registrar somatometrías.
+        </div>
+    <% } %>
+
+    <div class="row g-4 mb-5">
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0 form-card h-100">
+                <div class="card-header bg-white">
+                    <h2 class="h5 mb-0">Registrar somatometría</h2>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info small">
+                        <i class="bi bi-info-circle me-1"></i>
+                        La fecha se asigna automáticamente con el día actual del servidor. No se acepta una fecha del navegador.
+                    </div>
+                    <form id="somatometriaForm">
+                        <div class="mb-3">
+                            <label class="form-label" for="somatometriaMenor">Menor</label>
+                            <select class="form-select" name="menor_id" id="somatometriaMenor" required>
+                                <option value="">Seleccionar menor</option>
+                                <% menores.forEach((menor) => { %>
+                                    <option value="<%= menor.id %>"><%= menor.nombre %> · <%= menor.grupo_clave || 'Sin grupo' %></option>
+                                <% }); %>
+                            </select>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <label class="form-label" for="somatometriaPeso">Peso (kg)</label>
+                                <input type="number" class="form-control" name="peso_kg" id="somatometriaPeso"
+                                       step="0.01" min="0.5" max="80" required placeholder="Ej. 18.5">
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="somatometriaEstatura">Estatura (cm)</label>
+                                <input type="number" class="form-control" name="estatura_cm" id="somatometriaEstatura"
+                                       step="0.1" min="20" max="150" required placeholder="Ej. 105.4">
+                            </div>
+                        </div>
+                        <div class="mb-3 mt-3">
+                            <label class="form-label" for="somatometriaObservaciones">Observaciones</label>
+                            <textarea class="form-control" name="observaciones" id="somatometriaObservaciones"
+                                      rows="3" maxlength="500" placeholder="Opcional: notas sobre la medición"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Registrar medición</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h2 class="h5 mb-0">Pendientes de medición</h2>
+                        <p class="text-muted small mb-0">Menores con medición vencida o sin registro.</p>
+                    </div>
+                    <span class="badge bg-warning text-dark"><%= pendientes.length %> pendiente<%= pendientes.length === 1 ? '' : 's' %></span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Menor</th>
+                                <th>Última medición</th>
+                                <th class="text-end">Días</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <% if (!pendientes.length) { %>
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-4">
+                                    <i class="bi bi-check2-circle me-1"></i>
+                                    Todos los menores tienen somatometría reciente.
+                                </td>
+                            </tr>
+                        <% } %>
+                        <% pendientes.forEach((pendiente) => { %>
+                            <%
+                                const diasPendiente = pendiente.dias;
+                                const badgePendiente = (diasPendiente === null || diasPendiente === undefined || Number(diasPendiente) > 30)
+                                    ? 'bg-danger'
+                                    : (Number(diasPendiente) >= 15 ? 'bg-warning text-dark' : 'bg-success');
+                            %>
+                            <tr>
+                                <td>
+                                    <span class="fw-semibold"><%= pendiente.nombre %></span>
+                                    <div class="small text-muted"><%= pendiente.grupo_clave || 'Sin grupo' %></div>
+                                </td>
+                                <td class="small text-muted text-nowrap"><%= pendiente.ultima_fecha || 'Sin registro' %></td>
+                                <td class="text-end">
+                                    <span class="badge <%= badgePendiente %>"><%= pendiente.diasTexto || 'Sin medición' %></span>
+                                </td>
+                            </tr>
+                        <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h5 mb-0">Última medición por menor</h2>
+                <p class="text-muted small mb-0">Estado de la somatometría más reciente de cada menor.</p>
+            </div>
+            <span class="badge bg-secondary"><%= ultimas.length %> menor<%= ultimas.length === 1 ? '' : 'es' %></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Menor</th>
+                        <th>Fecha</th>
+                        <th>Días</th>
+                        <th>Peso</th>
+                        <th>Estatura</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <% if (!ultimas.length) { %>
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">Todavía no hay somatometrías registradas.</td>
+                    </tr>
+                <% } %>
+                <% ultimas.forEach((ultima) => { %>
+                    <tr>
+                        <td>
+                            <span class="fw-semibold"><%= ultima.menor %></span>
+                            <div class="small text-muted"><%= ultima.grupo_clave || 'Sin grupo' %></div>
+                        </td>
+                        <td class="small text-nowrap"><%= ultima.fecha || '—' %></td>
+                        <td class="small text-nowrap"><%= ultima.diasTexto || '—' %></td>
+                        <td class="small"><%= ultima.pesoTexto || '—' %></td>
+                        <td class="small"><%= ultima.estaturaTexto || '—' %></td>
+                        <td>
+                            <span class="badge <%= ultima.estadoBadge %>"><%= ultima.estadoLabel %></span>
+                        </td>
+                    </tr>
+                <% }); %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h5 mb-0">Historial de mediciones</h2>
+                <p class="text-muted small mb-0">Registros más recientes del módulo.</p>
+            </div>
+            <span class="badge bg-secondary"><%= historial.length %> registro<%= historial.length === 1 ? '' : 's' %></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Menor</th>
+                        <th>Peso</th>
+                        <th>Estatura</th>
+                        <th>Observaciones</th>
+                        <th>Registró</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <% if (!historial.length) { %>
+                    <tr><td colspan="6" class="text-center text-muted py-4">Sin historial de somatometrías.</td></tr>
+                <% } %>
+                <% historial.forEach((registro) => { %>
+                    <tr>
+                        <td class="small text-nowrap"><%= registro.fecha %></td>
+                        <td>
+                            <%= registro.menor %>
+                            <div class="small text-muted"><%= registro.grupo_clave || 'Sin grupo' %></div>
+                        </td>
+                        <td class="small"><%= registro.pesoTexto || '—' %></td>
+                        <td class="small"><%= registro.estaturaTexto || '—' %></td>
+                        <td class="small text-muted"><%= registro.observaciones || '—' %></td>
+                        <td class="small"><%= registro.registrado_por_nombre || '—' %></td>
+                    </tr>
+                <% }); %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<%- include('../partials/footer.ejs') -%>
+<script>
+    const somatometriaForm = document.getElementById('somatometriaForm');
+
+    somatometriaForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submitButton = somatometriaForm.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        try {
+            const response = await fetch('/somatometrias', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.fromEntries(new FormData(somatometriaForm))),
+            });
+            const result = await response.json();
+            await Swal.fire(
+                result.success ? 'Somatometría registrada' : 'No se pudo registrar',
+                result.message || result.error || '',
+                result.success ? 'success' : 'error'
+            );
+            if (result.success) window.location.reload();
+        } catch (error) {
+            await Swal.fire('Error', 'No se pudo conectar con el servidor.', 'error');
+        } finally {
+            submitButton.disabled = false;
+        }
+    });
+</script>
+</body>
+</html>

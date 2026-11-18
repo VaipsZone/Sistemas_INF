@@ -18,6 +18,8 @@
                     <li class="nav-item"><a class="nav-link" href="/ingresos"><i class="bi bi-clipboard2-pulse me-1"></i>Ingresos</a></li>
                     <li class="nav-item"><a class="nav-link" href="/insumos"><i class="bi bi-box-seam me-1"></i>Insumos</a></li>
                     <li class="nav-item"><a class="nav-link" href="/medicamentos"><i class="bi bi-capsule me-1"></i>Medicamentos</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/enfermeria/dashboard"><i class="bi bi-heart-pulse me-1"></i>Enfermería</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/comedor"><i class="bi bi-egg-fried me-1"></i>Comedor</a></li>
                 <% } %>
                 <% if (currentUser?.role === 'encargado') { %>
                     <li class="nav-item"><a class="nav-link" href="/encargado/grupo"><i class="bi bi-people me-1"></i>Mi grupo</a></li>
@@ -25,8 +27,12 @@
                     <li class="nav-item"><a class="nav-link" href="/ingresos"><i class="bi bi-clipboard2-pulse me-1"></i>Ingresos</a></li>
                     <li class="nav-item"><a class="nav-link" href="/insumos"><i class="bi bi-box-seam me-1"></i>Insumos</a></li>
                     <li class="nav-item"><a class="nav-link" href="/medicamentos"><i class="bi bi-capsule me-1"></i>Medicamentos</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/comedor"><i class="bi bi-egg-fried me-1"></i>Comedor</a></li>
                 <% } %>
                 <% if (currentUser?.role === 'enfermeria') { %>
+                    <li class="nav-item"><a class="nav-link" href="/enfermeria/dashboard"><i class="bi bi-heart-pulse me-1"></i>Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/enfermeria/reportes"><i class="bi bi-clipboard2-pulse me-1"></i>Reportes</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/enfermeria/somatometrias"><i class="bi bi-activity me-1"></i>Somatometrías</a></li>
                     <li class="nav-item"><a class="nav-link" href="/medicamentos"><i class="bi bi-capsule me-1"></i>Medicamentos</a></li>
                 <% } %>
                 <% if (currentUser?.role === 'tutor') { %>

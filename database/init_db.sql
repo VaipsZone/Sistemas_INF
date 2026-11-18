@@ -1,10 +1,27 @@
 -- -------------------------------------------------------
--- Project Name: TastyApp Database
--- Database engine: MySQL
--- Purpose: Schema used by Better Auth and the application
+-- TastyApp · Esquema canónico de la base de datos
+-- Motor: MySQL 8.0.16+ / 9.x
+--
+-- Este archivo es la ÚNICA fuente de verdad del esquema.
+-- Para reconstruir la base desde cero usa:
+--     npm run db:rebuild
+-- Ese comando elimina la base, aplica este archivo y carga
+-- los datos demo de database/seed_demo.js.
+--
+-- La tabla schema_version permite que la aplicación no repita
+-- verificaciones de estructura en cada arranque: si la versión
+-- coincide, ensureSchema() no consulta INFORMATION_SCHEMA.
 -- -------------------------------------------------------
 
--- Better Auth user records and application roles.
+-- Versión del esquema. Se incrementa al agregar un sprint.
+CREATE TABLE IF NOT EXISTS `schema_version` (
+  `id` TINYINT NOT NULL,
+  `version` INT NOT NULL,
+  `applied_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB;
+
+-- Better Auth: usuarios y rol de la aplicación.
 CREATE TABLE IF NOT EXISTS `user` (
   `id` varchar(36) NOT NULL,
   `name` varchar(255) NOT NULL,
@@ -19,13 +36,13 @@ CREATE TABLE IF NOT EXISTS `user` (
   UNIQUE KEY `user_email_unique` (`email`)
 ) ENGINE=InnoDB;
 
--- Active Better Auth sessions.
+-- Better Auth: sesiones activas.
 CREATE TABLE IF NOT EXISTS `session` (
   `id` varchar(36) NOT NULL,
   `expiresAt` timestamp(3) NOT NULL,
   `token` varchar(255) NOT NULL,
   `createdAt` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updatedAt` timestamp(3) NOT NULL,
+  `updatedAt` timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `ipAddress` text,
   `userAgent` text,
   `userId` varchar(36) NOT NULL,
@@ -36,7 +53,7 @@ CREATE TABLE IF NOT EXISTS `session` (
     FOREIGN KEY (`userId`) REFERENCES `user` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- Password and provider accounts managed by Better Auth.
+-- Better Auth: cuentas y contraseñas.
 CREATE TABLE IF NOT EXISTS `account` (
   `id` varchar(36) NOT NULL,
   `accountId` text NOT NULL,
@@ -57,7 +74,7 @@ CREATE TABLE IF NOT EXISTS `account` (
     FOREIGN KEY (`userId`) REFERENCES `user` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- Email verification and password reset tokens.
+-- Better Auth: verificación de correo y recuperación de contraseña.
 CREATE TABLE IF NOT EXISTS `verification` (
   `id` varchar(36) NOT NULL,
   `identifier` varchar(255) NOT NULL,
@@ -69,8 +86,7 @@ CREATE TABLE IF NOT EXISTS `verification` (
   KEY `verification_identifier_idx` (`identifier`)
 ) ENGINE=InnoDB;
 
--- Tabla de Familias
-
+-- Sprint 1: familias y contador de IDs emitidos.
 CREATE TABLE IF NOT EXISTS `familia` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `nombre` VARCHAR(255) NOT NULL,
@@ -79,7 +95,7 @@ CREATE TABLE IF NOT EXISTS `familia` (
   UNIQUE KEY `familia_nombre_unique` (`nombre`)
 ) ENGINE=InnoDB;
 
--- Catálogo de los cuatro grupos del Sprint 2.
+-- Sprint 2: catálogo de los cuatro grupos por edad.
 CREATE TABLE IF NOT EXISTS `grupos` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `clave` VARCHAR(10) NOT NULL,
@@ -105,6 +121,7 @@ ON DUPLICATE KEY UPDATE
   `edad_min_meses` = VALUES(`edad_min_meses`),
   `edad_max_meses` = VALUES(`edad_max_meses`);
 
+-- Sprint 1: menores, tutores y autorizaciones diarias.
 CREATE TABLE IF NOT EXISTS `menor` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `nombre` VARCHAR(255) NOT NULL,
@@ -113,13 +130,15 @@ CREATE TABLE IF NOT EXISTS `menor` (
   `curp` VARCHAR(18) NOT NULL,
   `fecha_nacimiento` DATE NOT NULL,
   `familia_id` INT NOT NULL,
-  `estado` TINYINT NOT NULL DEFAULT 1 CHECK(`estado` IN (0, 1, 2)),
+  `estado` TINYINT NOT NULL DEFAULT 1,
   `id_gratuito` BOOLEAN NOT NULL DEFAULT TRUE,
   `grupo_id` INT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `menor_curp_unique` (`curp`),
   KEY `menor_grupo_idx` (`grupo_id`),
-  FOREIGN KEY (`familia_id`) REFERENCES `familia`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `menor_estado_check` CHECK (`estado` IN (0, 1, 2)),
+  CONSTRAINT `menor_familia_fk`
+    FOREIGN KEY (`familia_id`) REFERENCES `familia`(`id`) ON DELETE CASCADE,
   CONSTRAINT `menor_grupo_fk`
     FOREIGN KEY (`grupo_id`) REFERENCES `grupos`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
@@ -136,7 +155,8 @@ CREATE TABLE IF NOT EXISTS `tutores` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `tutor_curp_unique` (`curp`),
   UNIQUE KEY `tutor_user_unique` (`user_id`),
-  CONSTRAINT `tutor_user_fk` FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE SET NULL
+  CONSTRAINT `tutor_user_fk`
+    FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS `menor_tutor` (
@@ -147,8 +167,10 @@ CREATE TABLE IF NOT EXISTS `menor_tutor` (
   PRIMARY KEY (`menor_id`, `tutor_id`),
   CONSTRAINT `menor_tutor_parentesco_check`
     CHECK (`tipo_parentesco` IN ('padre', 'madre', 'tutor_principal', 'tutor_adicional', 'otro')),
-  FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
-  FOREIGN KEY (`tutor_id`) REFERENCES `tutores`(`id`) ON DELETE CASCADE
+  CONSTRAINT `menor_tutor_menor_fk`
+    FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `menor_tutor_tutor_fk`
+    FOREIGN KEY (`tutor_id`) REFERENCES `tutores`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS `autorizaciones_recoleccion` (
@@ -158,8 +180,6 @@ CREATE TABLE IF NOT EXISTS `autorizaciones_recoleccion` (
   `fecha_autorizacion` DATE NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `autorizacion_menor_fecha_unique` (`menor_id`, `fecha_autorizacion`),
-  FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
-  FOREIGN KEY (`tutor_id`) REFERENCES `tutores`(`id`) ON DELETE CASCADE,
   CONSTRAINT `autorizacion_menor_tutor_fk`
     FOREIGN KEY (`menor_id`, `tutor_id`)
     REFERENCES `menor_tutor` (`menor_id`, `tutor_id`) ON DELETE CASCADE
@@ -173,11 +193,13 @@ CREATE TABLE IF NOT EXISTS `intentos_recoleccion` (
   `motivo` VARCHAR(255) NOT NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
-  FOREIGN KEY (`tutor_id`) REFERENCES `tutores`(`id`) ON DELETE SET NULL
+  CONSTRAINT `intento_menor_fk`
+    FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `intento_tutor_fk`
+    FOREIGN KEY (`tutor_id`) REFERENCES `tutores`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- Historial de bajas y reinscripciones. Nunca se elimina al menor.
+-- Sprint 2: historial de bajas y reinscripciones.
 CREATE TABLE IF NOT EXISTS `historial_estatus_menor` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `menor_id` INT NOT NULL,
@@ -188,8 +210,10 @@ CREATE TABLE IF NOT EXISTS `historial_estatus_menor` (
   `fecha` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `historial_menor_idx` (`menor_id`),
-  FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
-  FOREIGN KEY (`usuario_id`) REFERENCES `user`(`id`) ON DELETE SET NULL
+  CONSTRAINT `historial_menor_fk`
+    FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `historial_usuario_fk`
+    FOREIGN KEY (`usuario_id`) REFERENCES `user`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- Sprint 3: checklist físico obligatorio antes del ingreso diario.
@@ -207,12 +231,13 @@ CREATE TABLE IF NOT EXISTS `registros_ingreso` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `ingreso_menor_fecha_unique` (`menor_id`, `fecha`),
   KEY `ingreso_fecha_idx` (`fecha`),
-  FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
-  FOREIGN KEY (`recibido_por`) REFERENCES `user`(`id`) ON DELETE SET NULL
+  CONSTRAINT `ingreso_menor_fk`
+    FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `ingreso_usuario_fk`
+    FOREIGN KEY (`recibido_por`) REFERENCES `user`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- Sprint 3: inventario personal por menor. La alerta se calcula
--- comparando cantidad_disponible contra cantidad_minima.
+-- Sprint 3: inventario personal por menor.
 CREATE TABLE IF NOT EXISTS `insumos` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `menor_id` INT NOT NULL,
@@ -228,8 +253,10 @@ CREATE TABLE IF NOT EXISTS `insumos` (
   KEY `insumo_menor_idx` (`menor_id`),
   CONSTRAINT `insumo_cantidad_check`
     CHECK (`cantidad_disponible` >= 0 AND `cantidad_minima` >= 0 AND `consumo_diario` >= 0),
-  FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
-  FOREIGN KEY (`actualizado_por`) REFERENCES `user`(`id`) ON DELETE SET NULL
+  CONSTRAINT `insumo_menor_fk`
+    FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `insumo_usuario_fk`
+    FOREIGN KEY (`actualizado_por`) REFERENCES `user`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- Sprint 3: medicamento válido únicamente para la fecha registrada.
@@ -248,7 +275,111 @@ CREATE TABLE IF NOT EXISTS `medicamentos` (
   PRIMARY KEY (`id`),
   KEY `medicamento_fecha_idx` (`fecha_valida`),
   KEY `medicamento_menor_idx` (`menor_id`),
-  FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
-  FOREIGN KEY (`registrado_por`) REFERENCES `user`(`id`) ON DELETE SET NULL,
-  FOREIGN KEY (`devuelto_por`) REFERENCES `user`(`id`) ON DELETE SET NULL
+  CONSTRAINT `medicamento_menor_fk`
+    FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `medicamento_registra_fk`
+    FOREIGN KEY (`registrado_por`) REFERENCES `user`(`id`) ON DELETE SET NULL,
+  CONSTRAINT `medicamento_devuelve_fk`
+    FOREIGN KEY (`devuelto_por`) REFERENCES `user`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
+
+-- -------------------------------------------------------
+-- Sprint 4: enfermería y comedor
+-- -------------------------------------------------------
+
+-- US4.1: reportes de síntomas enviados por encargado o administrativo.
+-- Flujo: pendiente -> en_atencion -> atendido (con nota de enfermería).
+CREATE TABLE IF NOT EXISTS `reportes_salud` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `menor_id` INT NOT NULL,
+  `sintomas` VARCHAR(300) NOT NULL,
+  `descripcion` VARCHAR(500) NULL,
+  `estado` ENUM('pendiente', 'en_atencion', 'atendido') NOT NULL DEFAULT 'pendiente',
+  `reportado_por` VARCHAR(36) NULL,
+  `fecha_reporte` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `atendido_por` VARCHAR(36) NULL,
+  `fecha_atencion` DATETIME NULL,
+  `nota_atencion` VARCHAR(500) NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `reporte_menor_idx` (`menor_id`),
+  KEY `reporte_estado_idx` (`estado`, `fecha_reporte`),
+  CONSTRAINT `reporte_menor_fk`
+    FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `reporte_reporta_fk`
+    FOREIGN KEY (`reportado_por`) REFERENCES `user`(`id`) ON DELETE SET NULL,
+  CONSTRAINT `reporte_atiende_fk`
+    FOREIGN KEY (`atendido_por`) REFERENCES `user`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- US4.2: peso y estatura. Un registro por menor y día.
+CREATE TABLE IF NOT EXISTS `somatometrias` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `menor_id` INT NOT NULL,
+  `fecha` DATE NOT NULL,
+  `peso_kg` DECIMAL(5,2) NOT NULL,
+  `estatura_cm` DECIMAL(5,1) NOT NULL,
+  `observaciones` VARCHAR(500) NULL,
+  `registrado_por` VARCHAR(36) NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `somatometria_menor_fecha_unique` (`menor_id`, `fecha`),
+  KEY `somatometria_menor_idx` (`menor_id`, `fecha`),
+  CONSTRAINT `somatometria_valores_check`
+    CHECK (`peso_kg` > 0 AND `estatura_cm` > 0),
+  CONSTRAINT `somatometria_menor_fk`
+    FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `somatometria_usuario_fk`
+    FOREIGN KEY (`registrado_por`) REFERENCES `user`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- US4.3: registro diario de comedor. Un registro por menor y día.
+CREATE TABLE IF NOT EXISTS `comedor_registros` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `menor_id` INT NOT NULL,
+  `fecha` DATE NOT NULL,
+  `comio` TINYINT(1) NOT NULL,
+  `observacion` VARCHAR(500) NULL,
+  `registrado_por` VARCHAR(36) NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `comedor_menor_fecha_unique` (`menor_id`, `fecha`),
+  KEY `comedor_fecha_idx` (`fecha`),
+  CONSTRAINT `comedor_menor_fk`
+    FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `comedor_usuario_fk`
+    FOREIGN KEY (`registrado_por`) REFERENCES `user`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- US4.3: restricciones precargadas por rango de edad del grupo.
+CREATE TABLE IF NOT EXISTS `comedor_restricciones` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `grupo_id` INT NOT NULL,
+  `restriccion` VARCHAR(255) NOT NULL,
+  `orden` TINYINT NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `restriccion_grupo_texto_unique` (`grupo_id`, `restriccion`),
+  CONSTRAINT `restriccion_grupo_fk`
+    FOREIGN KEY (`grupo_id`) REFERENCES `grupos`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+INSERT INTO `comedor_restricciones` (`grupo_id`, `restriccion`, `orden`)
+VALUES
+  ((SELECT id FROM grupos WHERE clave = '1m-1a'), 'Solo leche materna o fórmula; no ofrecer alimentos sólidos duros.', 1),
+  ((SELECT id FROM grupos WHERE clave = '1m-1a'), 'Sin miel, sal ni azúcar añadida.', 2),
+  ((SELECT id FROM grupos WHERE clave = '1m-1a'), 'No introducir alimentos sin indicación del tutor o pediatra.', 3),
+  ((SELECT id FROM grupos WHERE clave = '1a-2a'), 'Sin frutos secos enteros, uvas enteras, palomitas ni salchichas en rodajas.', 1),
+  ((SELECT id FROM grupos WHERE clave = '1a-2a'), 'Sin miel y evitar alimentos duros que puedan provocar asfixia.', 2),
+  ((SELECT id FROM grupos WHERE clave = '1a-2a'), 'Cortar todos los alimentos en trozos pequeños.', 3),
+  ((SELECT id FROM grupos WHERE clave = '2a-3a'), 'Evitar frituras, refrescos, jugos azucarados, embutidos y comida picante.', 1),
+  ((SELECT id FROM grupos WHERE clave = '2a-3a'), 'Servir porciones pequeñas y cortar los alimentos en trozos manejables.', 2),
+  ((SELECT id FROM grupos WHERE clave = '2a-3a'), 'Sin frutos secos enteros ni alimentos duros.', 3),
+  ((SELECT id FROM grupos WHERE clave = '3a-4a'), 'Evitar frituras, refrescos, dulces excesivos y comida picante.', 1),
+  ((SELECT id FROM grupos WHERE clave = '3a-4a'), 'Ajustar la porción a la edad; no forzar a terminar el plato.', 2),
+  ((SELECT id FROM grupos WHERE clave = '3a-4a'), 'Cortar los alimentos en trozos pequeños.', 3)
+ON DUPLICATE KEY UPDATE `orden` = VALUES(`orden`);
+
+-- Versión final del esquema. Un arranque con esta versión no
+-- vuelve a consultar INFORMATION_SCHEMA.
+INSERT IGNORE INTO `schema_version` (`id`, `version`) VALUES (1, 4);

@@ -2,6 +2,7 @@ import db from "../database/db.js";
 import { auth } from "../lib/auth.js";
 import { calcularEdadMeses, fechaISO, formatearEdad, grupoPorEdad, reglaCuatroAnios } from "../lib/edad.js";
 import { ESTADOS, getEstadoLabel, puedeEditarMenor, validarMotivo } from "../lib/estatus.js";
+import { SINTOMAS } from "../lib/sprint4.js";
 
 const parentTypes = new Set(["padre", "madre", "tutor_principal"]);
 const additionalType = "tutor_adicional";
@@ -373,6 +374,7 @@ export const getMenor = async (req, res) => {
             })),
             puedeEditar: puedeEditarMenor(rows[0].estado),
             avisoBaja: req.query.aviso === "baja",
+            sintomasCatalogo: SINTOMAS,
         });
     } catch (error) {
         console.error("Error obteniendo menor:", error);

@@ -9,6 +9,11 @@ import { getMenu } from "../controllers/menuController.js";
 import { getIngresos, createIngreso } from "../controllers/ingresosController.js";
 import { getInsumos, crearInsumo, ajustarInsumo, registrarConsumo } from "../controllers/insumosController.js";
 import { getMedicamentos, crearMedicamento, devolverMedicamento } from "../controllers/medicamentosController.js";
+import { getReportes, crearReporte, iniciarAtencion, cerrarReporte } from "../controllers/reportesController.js";
+import { getSomatometrias, crearSomatometria } from "../controllers/somatometriasController.js";
+import { getComedor, guardarComedor } from "../controllers/comedorController.js";
+import { getEnfermeriaDashboard } from "../controllers/enfermeriaController.js";
+import { getMenorEncargado } from "../controllers/encargadoMenorController.js";
 
 const router = new Router();
 
@@ -65,6 +70,18 @@ router.post("/insumos/:id/consumo", verifySession, requireRole(["administrativo"
 router.get("/medicamentos", verifySession, requireRole(["administrativo", "encargado", "enfermeria"]), getMedicamentos);
 router.post("/medicamentos", verifySession, requireRole(["administrativo", "encargado", "enfermeria"]), crearMedicamento);
 router.post("/medicamentos/:id/devolver", verifySession, requireRole(["administrativo", "encargado", "enfermeria"]), devolverMedicamento);
+
+// Sprint 4: enfermería y comedor.
+router.get("/enfermeria/dashboard", verifySession, requireRole(["administrativo", "enfermeria"]), getEnfermeriaDashboard);
+router.get("/enfermeria/reportes", verifySession, requireRole(["administrativo", "enfermeria"]), getReportes);
+router.post("/reportes-salud", verifySession, requireRole(["administrativo", "encargado"]), crearReporte);
+router.post("/reportes-salud/:id/atender", verifySession, requireRole(["enfermeria"]), iniciarAtencion);
+router.post("/reportes-salud/:id/cerrar", verifySession, requireRole(["enfermeria"]), cerrarReporte);
+router.get("/enfermeria/somatometrias", verifySession, requireRole(["administrativo", "enfermeria"]), getSomatometrias);
+router.post("/somatometrias", verifySession, requireRole(["administrativo", "enfermeria"]), crearSomatometria);
+router.get("/comedor", verifySession, requireRole(["administrativo", "encargado"]), getComedor);
+router.post("/comedor", verifySession, requireRole(["administrativo", "encargado"]), guardarComedor);
+router.get("/encargado/menores/:id", verifySession, requireRole(["encargado"]), getMenorEncargado);
 
 router.get("/tutor/dashboard", verifySession, requireRole(["tutor"]), getTutorDashboard);
 router.post("/tutor/autorizaciones", verifySession, requireRole(["tutor"]), createTutorAuthorization);

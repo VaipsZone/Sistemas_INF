@@ -1,6 +1,10 @@
 import 'dotenv/config';
 import mysql from 'mysql2/promise';
 import { GRUPOS } from '../lib/edad.js';
+import { RESTRICCIONES_COMEDOR } from '../lib/sprint4.js';
+
+/** Versión del esquema que espera esta versión del código. */
+export const SCHEMA_VERSION = 4;
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
@@ -365,6 +369,145 @@ export const ensureSprint3Schema = async () => {
   } finally {
     connection.release();
   }
+};
+
+export const ensureSprint4Schema = async () => {
+  const connection = await pool.getConnection();
+  try {
+    // US4.1: reportes de síntomas y su flujo de atención.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS reportes_salud (
+        id INT NOT NULL AUTO_INCREMENT,
+        menor_id INT NOT NULL,
+        sintomas VARCHAR(300) NOT NULL,
+        descripcion VARCHAR(500) NULL,
+        estado ENUM('pendiente', 'en_atencion', 'atendido') NOT NULL DEFAULT 'pendiente',
+        reportado_por VARCHAR(36) NULL,
+        fecha_reporte DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        atendido_por VARCHAR(36) NULL,
+        fecha_atencion DATETIME NULL,
+        nota_atencion VARCHAR(500) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY reporte_menor_idx (menor_id),
+        KEY reporte_estado_idx (estado, fecha_reporte),
+        FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE CASCADE,
+        FOREIGN KEY (reportado_por) REFERENCES user(id) ON DELETE SET NULL,
+        FOREIGN KEY (atendido_por) REFERENCES user(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+
+    // US4.2: somatometría, un registro por menor y día.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS somatometrias (
+        id INT NOT NULL AUTO_INCREMENT,
+        menor_id INT NOT NULL,
+        fecha DATE NOT NULL,
+        peso_kg DECIMAL(5,2) NOT NULL,
+        estatura_cm DECIMAL(5,1) NOT NULL,
+        observaciones VARCHAR(500) NULL,
+        registrado_por VARCHAR(36) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY somatometria_menor_fecha_unique (menor_id, fecha),
+        KEY somatometria_menor_idx (menor_id, fecha),
+        CONSTRAINT somatometria_valores_check CHECK (peso_kg > 0 AND estatura_cm > 0),
+        FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE CASCADE,
+        FOREIGN KEY (registrado_por) REFERENCES user(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+
+    // US4.3: registro diario de comedor.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS comedor_registros (
+        id INT NOT NULL AUTO_INCREMENT,
+        menor_id INT NOT NULL,
+        fecha DATE NOT NULL,
+        comio TINYINT(1) NOT NULL,
+        observacion VARCHAR(500) NULL,
+        registrado_por VARCHAR(36) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY comedor_menor_fecha_unique (menor_id, fecha),
+        KEY comedor_fecha_idx (fecha),
+        FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE CASCADE,
+        FOREIGN KEY (registrado_por) REFERENCES user(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+
+    // US4.3: restricciones precargadas por rango de edad.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS comedor_restricciones (
+        id INT NOT NULL AUTO_INCREMENT,
+        grupo_id INT NOT NULL,
+        restriccion VARCHAR(255) NOT NULL,
+        orden TINYINT NOT NULL DEFAULT 1,
+        PRIMARY KEY (id),
+        UNIQUE KEY restriccion_grupo_texto_unique (grupo_id, restriccion),
+        FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB
+    `);
+
+    for (const [clave, restricciones] of Object.entries(RESTRICCIONES_COMEDOR)) {
+      for (const [indice, restriccion] of restricciones.entries()) {
+        await connection.query(`
+          INSERT INTO comedor_restricciones (grupo_id, restriccion, orden)
+          SELECT g.id, ?, ? FROM grupos g WHERE g.clave = ?
+          ON DUPLICATE KEY UPDATE orden = VALUES(orden)
+        `, [restriccion, indice + 1, clave]);
+      }
+    }
+  } finally {
+    connection.release();
+  }
+};
+
+const getSchemaVersion = async () => {
+  const connection = await pool.getConnection();
+  try {
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS schema_version (
+        id TINYINT NOT NULL,
+        version INT NOT NULL,
+        applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id)
+      ) ENGINE=InnoDB
+    `);
+    const [rows] = await connection.query(
+      "SELECT version FROM schema_version WHERE id = 1"
+    );
+    return Number(rows[0]?.version ?? 0);
+  } finally {
+    connection.release();
+  }
+};
+
+const setSchemaVersion = async (version) => {
+  await pool.query(`
+    INSERT INTO schema_version (id, version) VALUES (1, ?)
+    ON DUPLICATE KEY UPDATE version = VALUES(version)
+  `, [version]);
+};
+
+/**
+ * Punto de entrada único del arranque.
+ * Si la base ya está en SCHEMA_VERSION no consulta INFORMATION_SCHEMA:
+ * solo lee una fila. Las migraciones se aplican una única vez.
+ */
+export const ensureSchema = async () => {
+  const version = await getSchemaVersion();
+  if (version >= SCHEMA_VERSION) {
+    return { version, applied: false };
+  }
+
+  if (version < 1) await ensureSprint1Schema();
+  if (version < 2) await ensureSprint2Schema();
+  if (version < 3) await ensureSprint3Schema();
+  if (version < 4) await ensureSprint4Schema();
+
+  await setSchemaVersion(SCHEMA_VERSION);
+  return { version: SCHEMA_VERSION, applied: true, previous: version };
 };
 
 export default {

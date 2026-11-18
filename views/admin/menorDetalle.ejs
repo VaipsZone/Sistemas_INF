@@ -24,6 +24,11 @@
             </div>
         </div>
         <div class="d-flex gap-2">
+            <% if (Number(menor.estado) === 1) { %>
+                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#reportarEnfermeriaModal">
+                    <i class="bi bi-heart-pulse me-1"></i>Reportar a Enfermería
+                </button>
+            <% } %>
             <% if (puedeEditar) { %>
                 <a href="/admin/menores/<%= menor.id %>/editar" class="btn btn-outline-primary">Editar</a>
                 <button type="button" class="btn btn-danger" id="bajaButton">Dar de baja</button>
@@ -133,6 +138,47 @@
         </div>
     </div>
 </main>
+
+<div class="modal fade" id="reportarEnfermeriaModal" tabindex="-1" aria-labelledby="reportarEnfermeriaTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="reporteEnfermeriaForm">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="reportarEnfermeriaTitulo">Reportar a Enfermería</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small">
+                        El reporte llega al dashboard de Enfermería con la fecha y hora del servidor.
+                    </p>
+                    <div class="row g-2">
+                        <% sintomasCatalogo.forEach((sintoma) => { %>
+                            <div class="col-sm-6">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="sintomas"
+                                           value="<%= sintoma.clave %>" id="sintoma-<%= sintoma.clave %>">
+                                    <label class="form-check-label" for="sintoma-<%= sintoma.clave %>">
+                                        <%= sintoma.etiqueta %>
+                                    </label>
+                                </div>
+                            </div>
+                        <% }); %>
+                    </div>
+                    <div class="mt-3">
+                        <label class="form-label" for="reporteDescripcion">Descripción</label>
+                        <textarea class="form-control" name="descripcion" id="reporteDescripcion" rows="3"
+                                  maxlength="500" placeholder="Detalla lo observado (obligatorio si eliges 'Otro')"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger">Enviar reporte</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <%- include('../partials/footer.ejs') -%>
 <script>
     const pedirMotivo = async (titulo, texto) => {

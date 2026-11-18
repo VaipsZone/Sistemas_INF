@@ -58,6 +58,24 @@
                         </div>
                     </a>
                 </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/enfermeria/dashboard" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4">
+                            <i class="bi bi-heart-pulse fs-1 text-primary"></i>
+                            <h3 class="h5 mt-3 text-dark">Enfermería</h3>
+                            <p class="text-muted mb-0">Reportes de síntomas, somatometrías y pendientes del día.</p>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/comedor" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4">
+                            <i class="bi bi-egg-fried fs-1 text-primary"></i>
+                            <h3 class="h5 mt-3 text-dark">Comedor</h3>
+                            <p class="text-muted mb-0">Registro diario de alimentación y restricciones por edad.</p>
+                        </div>
+                    </a>
+                </div>
             <% } else if (role === 'encargado') { %>
                 <div class="col-md-6 col-xl-4">
                     <a href="/encargado/grupo" class="card h-100 text-decoration-none shadow-sm border-0">
@@ -98,6 +116,15 @@
                         </div>
                     </a>
                 </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/comedor" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4">
+                            <i class="bi bi-egg-fried fs-1 text-primary"></i>
+                            <h3 class="h5 mt-3 text-dark">Comedor</h3>
+                            <p class="text-muted mb-0">Registra si los menores de tu grupo comieron y consulta sus restricciones.</p>
+                        </div>
+                    </a>
+                </div>
             <% } else if (role === 'enfermeria') { %>
                 <div class="col-md-6 col-xl-4">
                     <a href="/medicamentos" class="card h-100 text-decoration-none shadow-sm border-0">
@@ -108,6 +135,33 @@
                             <% if (alertas?.medicamentosPendientes > 0) { %>
                                 <span class="badge bg-danger mt-2"><%= alertas.medicamentosPendientes %> pendientes del día anterior</span>
                             <% } %>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/enfermeria/dashboard" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4">
+                            <i class="bi bi-heart-pulse fs-1 text-primary"></i>
+                            <h3 class="h5 mt-3 text-dark">Dashboard</h3>
+                            <p class="text-muted mb-0">Reportes pendientes, menores atendidos y somatometrías por vencer.</p>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/enfermeria/reportes" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4">
+                            <i class="bi bi-clipboard2-pulse fs-1 text-primary"></i>
+                            <h3 class="h5 mt-3 text-dark">Reportes de síntomas</h3>
+                            <p class="text-muted mb-0">Atiende y cierra los reportes enviados por los encargados.</p>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/enfermeria/somatometrias" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4">
+                            <i class="bi bi-activity fs-1 text-primary"></i>
+                            <h3 class="h5 mt-3 text-dark">Somatometrías</h3>
+                            <p class="text-muted mb-0">Peso, estatura y días transcurridos desde la última revisión.</p>
                         </div>
                     </a>
                 </div>
