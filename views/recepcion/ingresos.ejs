@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Recepción e ingresos - TastyApp</title>
+    <%- include('../partials/head.ejs') -%>
+    <style>
+        .checklist-card { border-left: 4px solid #0d6efd; }
+        .checklist-card.no-group { border-left-color: #ffc107; }
+        .minor-name { font-weight: 600; }
+    </style>
+</head>
+<body class="bg-light">
+<%- include('../partials/navbar.ejs') -%>
+<main class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <p class="text-primary fw-semibold mb-1">Sprint 3 · Recepción</p>
+            <h1 class="fw-bold mb-1">Checklist de ingreso</h1>
+            <p class="text-muted mb-0">La inspección física debe completarse antes de marcar al menor como ingresado.</p>
+        </div>
+        <div class="text-end">
+            <span class="badge bg-dark"><%= hoy %></span>
+            <% if (contexto.alcance === 'todos') { %>
+                <span class="badge bg-primary">Todos los menores</span>
+            <% } else if (grupo) { %>
+                <span class="badge bg-primary"><%= grupo.clave %></span>
+            <% } %>
+        </div>
+    </div>
+
+    <% if (contexto.alcance === 'grupo' && !grupo) { %>
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            No tienes un grupo asignado. Un administrativo debe asignarte uno para registrar ingresos.
+        </div>
+    <% } %>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <p class="text-muted small mb-1">Menores activos</p>
+                <p class="display-6 fw-bold mb-0"><%= resumen.total %></p>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <p class="text-muted small mb-1">Inspeccionados hoy</p>
+                <p class="display-6 fw-bold text-success mb-0"><%= resumen.inspeccionados %></p>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <p class="text-muted small mb-1">Pendientes</p>
+                <p class="display-6 fw-bold text-warning mb-0"><%= resumen.pendientes %></p>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <p class="text-muted small mb-1">No ingresados</p>
+                <p class="display-6 fw-bold text-danger mb-0"><%= resumen.noIngresados %></p>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-5">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h5 mb-0">Checklist de hoy</h2>
+                <p class="text-muted small mb-0">Cada menor solo puede tener una inspección por día.</p>
+            </div>
+            <span class="badge bg-secondary"><%= resumen.inspeccionados %> / <%= resumen.total %> completados</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Menor</th>
+                        <th>Grupo</th>
+                        <th>Estado físico</th>
+                        <th>Ingreso</th>
+                        <th>Recibido por</th>
+                        <th>Observaciones</th>
+                        <th class="text-end">Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <% if (!menores.length) { %>
+                    <tr><td colspan="7" class="text-center text-muted py-4">
+                        No hay menores activos disponibles. Asigna un grupo o registra menores.
+                    </td></tr>
+                <% } %>
+                <% menores.forEach((menor) => { %>
+                    <tr class="<%= menor.ingreso_id ? '' : 'table-warning' %>">
+                        <td class="minor-name"><%= menor.nombre %></td>
+                        <td><span class="badge bg-light text-dark border"><%= menor.grupo_clave || 'Sin grupo' %></span></td>
+                        <td>
+                            <% if (menor.ingreso_id) { %>
+                                <span class="badge <%= menor.estado_fisico === 'con_golpes' ? 'bg-warning text-dark' : 'bg-success' %>">
+                                    <%= estadoFisicoLabels[menor.estado_fisico] || 'Registrado' %>
+                                </span>
+                                <% if (menor.golpes_raspaduras) { %>
+                                    <div class="small text-muted mt-1"><%= menor.golpes_raspaduras %></div>
+                                <% } %>
+                            <% } else { %>
+                                <span class="badge bg-secondary">Pendiente de inspección</span>
+                            <% } %>
+                        </td>
+                        <td>
+                            <% if (menor.ingreso_id) { %>
+                                <span class="badge <%= menor.estado_ingreso === 'ingresado' ? 'bg-primary' : 'bg-danger' %>">
+                                    <%= estadoIngresoLabels[menor.estado_ingreso] || menor.estado_ingreso %>
+                                </span>
+                            <% } else { %>
+                                <span class="text-muted small">Aún no registrado</span>
+                            <% } %>
+                        </td>
+                        <td class="small"><%= menor.recibido_por_nombre || '—' %></td>
+                        <td class="small text-muted"><%= menor.observaciones || '—' %></td>
+                        <td class="text-end">
+                            <% if (!menor.ingreso_id) { %>
+                                <button type="button" class="btn btn-sm btn-primary btn-inspeccion"
+                                        data-menor-id="<%= menor.id %>"
+                                        data-menor-nombre="<%= menor.nombre %>">
+                                    Registrar inspección
+                                </button>
+                            <% } else { %>
+                                <span class="text-muted small">Registro cerrado</span>
+                            <% } %>
+                        </td>
+                    </tr>
+                <% }); %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white">
+            <h2 class="h5 mb-0">Últimos 7 días</h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Menor</th>
+                        <th>Grupo</th>
+                        <th>Estado físico</th>
+                        <th>Ingreso</th>
+                        <th>Recibido por</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <% if (!historial.length) { %>
+                    <tr><td colspan="6" class="text-center text-muted py-4">Todavía no hay ingresos registrados.</td></tr>
+                <% } %>
+                <% historial.forEach((registro) => { %>
+                    <tr>
+                        <td><%= registro.fecha %></td>
+                        <td><%= registro.menor %></td>
+                        <td><%= registro.grupo_clave || '—' %></td>
+                        <td>
+                            <span class="badge <%= registro.estado_fisico === 'con_golpes' ? 'bg-warning text-dark' : 'bg-success' %>">
+                                <%= estadoFisicoLabels[registro.estado_fisico] || registro.estado_fisico %>
+                            </span>
+                            <% if (registro.golpes_raspaduras) { %>
+                                <div class="small text-muted"><%= registro.golpes_raspaduras %></div>
+                            <% } %>
+                        </td>
+                        <td>
+                            <span class="badge <%= registro.estado_ingreso === 'ingresado' ? 'bg-primary' : 'bg-danger' %>">
+                                <%= estadoIngresoLabels[registro.estado_ingreso] || registro.estado_ingreso %>
+                            </span>
+                        </td>
+                        <td class="small"><%= registro.recibido_por_nombre || '—' %></td>
+                    </tr>
+                <% }); %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<div class="modal fade" id="ingresoModal" tabindex="-1" aria-labelledby="ingresoModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="ingresoForm">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="ingresoModalTitle">Inspección física</h5>
+                        <p class="text-muted small mb-0" id="ingresoMenorNombre"></p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="menor_id" id="ingresoMenorId">
+                    <div class="alert alert-info small">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Revisa al menor antes de confirmar. Si detectas golpes o raspaduras, descríbelos.
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="estadoFisico">Estado físico</label>
+                            <select class="form-select" name="estado_fisico" id="estadoFisico" required>
+                                <option value="">Seleccionar</option>
+                                <option value="sin_novedad">Sin golpes ni raspaduras</option>
+                                <option value="con_golpes">Con golpes o raspaduras</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="estadoIngreso">Resultado del ingreso</label>
+                            <select class="form-select" name="estado_ingreso" id="estadoIngreso" required>
+                                <option value="">Seleccionar</option>
+                                <option value="ingresado">Apto para ingreso</option>
+                                <option value="no_ingresado">No autorizar ingreso</option>
+                            </select>
+                        </div>
+                        <div class="col-12 d-none" id="golpesGroup">
+                            <label class="form-label" for="golpesRaspaduras">Descripción de golpes o raspaduras</label>
+                            <textarea class="form-control" name="golpes_raspaduras" id="golpesRaspaduras"
+                                      rows="2" maxlength="255" placeholder="Ej. raspadura leve en la rodilla derecha"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="observaciones">Observaciones</label>
+                            <textarea class="form-control" name="observaciones" id="observaciones"
+                                      rows="2" maxlength="500" placeholder="Opcional, salvo cuando no se autoriza el ingreso"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="checklist_fisico" value="1" id="checklistFisico" required>
+                                <label class="form-check-label" for="checklistFisico">
+                                    Confirmo que realicé la inspección física completa del menor.
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar checklist</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<%- include('../partials/footer.ejs') -%>
+<script>
+    const ingresoModalElement = document.getElementById('ingresoModal');
+    const ingresoModal = new bootstrap.Modal(ingresoModalElement);
+    const ingresoForm = document.getElementById('ingresoForm');
+    const menorIdInput = document.getElementById('ingresoMenorId');
+    const menorNombre = document.getElementById('ingresoMenorNombre');
+    const estadoFisico = document.getElementById('estadoFisico');
+    const golpesGroup = document.getElementById('golpesGroup');
+    const golpesRaspaduras = document.getElementById('golpesRaspaduras');
+
+    const toggleGolpes = () => {
+        const conGolpes = estadoFisico.value === 'con_golpes';
+        golpesGroup.classList.toggle('d-none', !conGolpes);
+        golpesRaspaduras.required = conGolpes;
+        if (!conGolpes) golpesRaspaduras.value = '';
+    };
+
+    document.querySelectorAll('.btn-inspeccion').forEach((button) => {
+        button.addEventListener('click', () => {
+            ingresoForm.reset();
+            menorIdInput.value = button.dataset.menorId;
+            menorNombre.textContent = button.dataset.menorNombre;
+            toggleGolpes();
+            ingresoModal.show();
+        });
+    });
+
+    estadoFisico.addEventListener('change', toggleGolpes);
+
+    ingresoForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submitButton = ingresoForm.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        try {
+            const response = await fetch('/ingresos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.fromEntries(new FormData(ingresoForm))),
+            });
+            const result = await response.json();
+            await Swal.fire(
+                result.success ? 'Checklist registrado' : 'No se pudo registrar',
+                result.message || result.error,
+                result.success ? 'success' : 'error'
+            );
+            if (result.success) window.location.reload();
+        } catch (error) {
+            await Swal.fire('Error', 'No se pudo conectar con el servidor.', 'error');
+        } finally {
+            submitButton.disabled = false;
+        }
+    });
+</script>
+</body>
+</html>

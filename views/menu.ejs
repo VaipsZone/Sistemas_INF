@@ -29,6 +29,35 @@
                         <div class="card-body p-4"><i class="bi bi-diagram-3 fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Grupos y edades</h3><p class="text-muted mb-0">Asigna encargados y mueve menores entre grupos.</p></div>
                     </a>
                 </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/ingresos" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-clipboard2-pulse fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Ingresos</h3><p class="text-muted mb-0">Checklist físico obligatorio antes del ingreso diario.</p></div>
+                    </a>
+                </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/insumos" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4">
+                            <i class="bi bi-box-seam fs-1 text-primary"></i>
+                            <h3 class="h5 mt-3 text-dark">Insumos</h3>
+                            <p class="text-muted mb-0">Inventario personal y alertas de recursos bajos.</p>
+                            <% if (alertas?.insumosBajos > 0) { %>
+                                <span class="badge bg-warning text-dark mt-2"><%= alertas.insumosBajos %> con recursos bajos</span>
+                            <% } %>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/medicamentos" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4">
+                            <i class="bi bi-capsule fs-1 text-primary"></i>
+                            <h3 class="h5 mt-3 text-dark">Medicamentos</h3>
+                            <p class="text-muted mb-0">Registro diario y devolución al tutor.</p>
+                            <% if (alertas?.medicamentosPendientes > 0) { %>
+                                <span class="badge bg-danger mt-2"><%= alertas.medicamentosPendientes %> pendientes del día anterior</span>
+                            <% } %>
+                        </div>
+                    </a>
+                </div>
             <% } else if (role === 'encargado') { %>
                 <div class="col-md-6 col-xl-4">
                     <a href="/encargado/grupo" class="card h-100 text-decoration-none shadow-sm border-0">
@@ -40,9 +69,47 @@
                         <div class="card-body p-4"><i class="bi bi-check2-square fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Autorizaciones</h3><p class="text-muted mb-0">Valida la recolección de menores del día.</p></div>
                     </a>
                 </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/ingresos" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-clipboard2-pulse fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Ingresos</h3><p class="text-muted mb-0">Realiza el checklist físico de los menores de tu grupo.</p></div>
+                    </a>
+                </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/insumos" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4">
+                            <i class="bi bi-box-seam fs-1 text-primary"></i>
+                            <h3 class="h5 mt-3 text-dark">Insumos</h3>
+                            <p class="text-muted mb-0">Revisa y actualiza los recursos de tu grupo.</p>
+                            <% if (alertas?.insumosBajos > 0) { %>
+                                <span class="badge bg-warning text-dark mt-2"><%= alertas.insumosBajos %> con recursos bajos</span>
+                            <% } %>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/medicamentos" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4">
+                            <i class="bi bi-capsule fs-1 text-primary"></i>
+                            <h3 class="h5 mt-3 text-dark">Medicamentos</h3>
+                            <p class="text-muted mb-0">Registra medicamentos diarios y su devolución.</p>
+                            <% if (alertas?.medicamentosPendientes > 0) { %>
+                                <span class="badge bg-danger mt-2"><%= alertas.medicamentosPendientes %> pendientes del día anterior</span>
+                            <% } %>
+                        </div>
+                    </a>
+                </div>
             <% } else if (role === 'enfermeria') { %>
                 <div class="col-md-6 col-xl-4">
-                    <div class="card h-100 shadow-sm border-0"><div class="card-body p-4"><i class="bi bi-heart-pulse fs-1 text-primary"></i><h3 class="h5 mt-3">Enfermería</h3><p class="text-muted mb-0">No hay módulos disponibles para este rol en el Sprint 1.</p></div></div>
+                    <a href="/medicamentos" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4">
+                            <i class="bi bi-heart-pulse fs-1 text-primary"></i>
+                            <h3 class="h5 mt-3 text-dark">Medicamentos</h3>
+                            <p class="text-muted mb-0">Control diario de dosis, devolución al tutor y pendientes anteriores.</p>
+                            <% if (alertas?.medicamentosPendientes > 0) { %>
+                                <span class="badge bg-danger mt-2"><%= alertas.medicamentosPendientes %> pendientes del día anterior</span>
+                            <% } %>
+                        </div>
+                    </a>
                 </div>
             <% } else if (role === 'tutor') { %>
                 <div class="col-md-6 col-xl-4">

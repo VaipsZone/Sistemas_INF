@@ -191,3 +191,64 @@ CREATE TABLE IF NOT EXISTS `historial_estatus_menor` (
   FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
   FOREIGN KEY (`usuario_id`) REFERENCES `user`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
+
+-- Sprint 3: checklist físico obligatorio antes del ingreso diario.
+CREATE TABLE IF NOT EXISTS `registros_ingreso` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `fecha` DATE NOT NULL,
+  `menor_id` INT NOT NULL,
+  `recibido_por` VARCHAR(36) NULL,
+  `estado_fisico` ENUM('sin_novedad', 'con_golpes') NOT NULL,
+  `golpes_raspaduras` VARCHAR(255) NULL,
+  `observaciones` VARCHAR(500) NULL,
+  `estado_ingreso` ENUM('ingresado', 'no_ingresado') NOT NULL,
+  `checklist_fisico` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `ingreso_menor_fecha_unique` (`menor_id`, `fecha`),
+  KEY `ingreso_fecha_idx` (`fecha`),
+  FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`recibido_por`) REFERENCES `user`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- Sprint 3: inventario personal por menor. La alerta se calcula
+-- comparando cantidad_disponible contra cantidad_minima.
+CREATE TABLE IF NOT EXISTS `insumos` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `menor_id` INT NOT NULL,
+  `tipo` VARCHAR(60) NOT NULL,
+  `cantidad_disponible` DECIMAL(10,2) NOT NULL DEFAULT 0,
+  `cantidad_minima` DECIMAL(10,2) NOT NULL DEFAULT 0,
+  `consumo_diario` DECIMAL(10,2) NOT NULL DEFAULT 0,
+  `actualizado_por` VARCHAR(36) NULL,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `insumo_menor_tipo_unique` (`menor_id`, `tipo`),
+  KEY `insumo_menor_idx` (`menor_id`),
+  CONSTRAINT `insumo_cantidad_check`
+    CHECK (`cantidad_disponible` >= 0 AND `cantidad_minima` >= 0 AND `consumo_diario` >= 0),
+  FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`actualizado_por`) REFERENCES `user`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- Sprint 3: medicamento válido únicamente para la fecha registrada.
+CREATE TABLE IF NOT EXISTS `medicamentos` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `menor_id` INT NOT NULL,
+  `medicamento` VARCHAR(120) NOT NULL,
+  `dosis` VARCHAR(80) NOT NULL,
+  `horario` TIME NOT NULL,
+  `fecha_valida` DATE NOT NULL,
+  `registrado_por` VARCHAR(36) NULL,
+  `devuelto` TINYINT(1) NOT NULL DEFAULT 0,
+  `devuelto_por` VARCHAR(36) NULL,
+  `fecha_devolucion` TIMESTAMP NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `medicamento_fecha_idx` (`fecha_valida`),
+  KEY `medicamento_menor_idx` (`menor_id`),
+  FOREIGN KEY (`menor_id`) REFERENCES `menor`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`registrado_por`) REFERENCES `user`(`id`) ON DELETE SET NULL,
+  FOREIGN KEY (`devuelto_por`) REFERENCES `user`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB;

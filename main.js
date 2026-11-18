@@ -7,7 +7,7 @@ import cookieParser from 'cookie-parser';
 import 'dotenv/config';
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth.js";
-import db, { ensureSprint1Schema, ensureSprint2Schema } from "./database/db.js";
+import db, { ensureSprint1Schema, ensureSprint2Schema, ensureSprint3Schema } from "./database/db.js";
 
 const app = express();
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -38,6 +38,7 @@ const port = Number(process.env.PORT || 3000);
 try {
   await ensureSprint1Schema();
   await ensureSprint2Schema();
+  await ensureSprint3Schema();
   app.listen(port);
   console.log('Server on port', port);
   console.log(`http://localhost:${port}/`);

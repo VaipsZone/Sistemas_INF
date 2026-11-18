@@ -5,6 +5,10 @@ import { getMenoresDashboard, getNewMenor, getEditMenor, createMenor, updateMeno
 import { getGrupos, asignarEncargado, asignarGrupoMenor, getMiGrupo } from "../controllers/gruposController.js";
 import { getAutorizaciones, verifyAutorizacion } from "../controllers/autorizacionesController.js";
 import { getTutorDashboard, createTutorAuthorization } from "../controllers/tutorController.js";
+import { getMenu } from "../controllers/menuController.js";
+import { getIngresos, createIngreso } from "../controllers/ingresosController.js";
+import { getInsumos, crearInsumo, ajustarInsumo, registrarConsumo } from "../controllers/insumosController.js";
+import { getMedicamentos, crearMedicamento, devolverMedicamento } from "../controllers/medicamentosController.js";
 
 const router = new Router();
 
@@ -20,9 +24,7 @@ router.get("/register", (req, res) => {
   res.render("register");
 });
 
-router.get("/menu", verifySession, (req, res) => {
-  res.render("menu", { role: req.user.role });
-});
+router.get("/menu", verifySession, getMenu);
 
 router.get("/admin/dashboard", verifySession, requireRole(["administrativo"]), getDashboard);
 
@@ -50,6 +52,19 @@ router.post("/admin/grupos/:id/asignar-encargado", verifySession, requireRole(["
 router.get("/encargado/grupo", verifySession, requireRole(["encargado"]), getMiGrupo);
 router.get("/encargado/autorizaciones", verifySession, requireRole(["encargado"]), getAutorizaciones);
 router.post("/encargado/autorizaciones/verificar", verifySession, requireRole(["encargado"]), verifyAutorizacion);
+
+// Sprint 3: recepción diaria, insumos y medicamentos.
+router.get("/ingresos", verifySession, requireRole(["administrativo", "encargado"]), getIngresos);
+router.post("/ingresos", verifySession, requireRole(["administrativo", "encargado"]), createIngreso);
+
+router.get("/insumos", verifySession, requireRole(["administrativo", "encargado"]), getInsumos);
+router.post("/insumos", verifySession, requireRole(["administrativo", "encargado"]), crearInsumo);
+router.post("/insumos/:id/ajustar", verifySession, requireRole(["administrativo", "encargado"]), ajustarInsumo);
+router.post("/insumos/:id/consumo", verifySession, requireRole(["administrativo", "encargado"]), registrarConsumo);
+
+router.get("/medicamentos", verifySession, requireRole(["administrativo", "encargado", "enfermeria"]), getMedicamentos);
+router.post("/medicamentos", verifySession, requireRole(["administrativo", "encargado", "enfermeria"]), crearMedicamento);
+router.post("/medicamentos/:id/devolver", verifySession, requireRole(["administrativo", "encargado", "enfermeria"]), devolverMedicamento);
 
 router.get("/tutor/dashboard", verifySession, requireRole(["tutor"]), getTutorDashboard);
 router.post("/tutor/autorizaciones", verifySession, requireRole(["tutor"]), createTutorAuthorization);

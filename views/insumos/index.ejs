@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Insumos por menor - TastyApp</title>
+    <%- include('../partials/head.ejs') -%>
+    <style>
+        .stock-low { border-left: 4px solid #dc3545; }
+        .stock-warning { border-left: 4px solid #ffc107; }
+        .stock-ok { border-left: 4px solid #198754; }
+    </style>
+</head>
+<body class="bg-light">
+<%- include('../partials/navbar.ejs') -%>
+<main class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <p class="text-primary fw-semibold mb-1">Sprint 3 · Inventario personal</p>
+            <h1 class="fw-bold mb-1">Insumos por menor</h1>
+            <p class="text-muted mb-0">Controla pañales, leche y otros recursos. La alerta se activa al llegar al mínimo.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <% if (contexto.alcance === 'todos') { %>
+                <span class="badge bg-primary align-self-center">Todos los menores</span>
+            <% } else if (grupo) { %>
+                <span class="badge bg-primary align-self-center"><%= grupo.clave %></span>
+            <% } %>
+            <a href="/ingresos" class="btn btn-outline-secondary btn-sm">Ir a ingresos</a>
+            <button type="button" class="btn btn-primary btn-sm" id="nuevoInsumoButton" <%= menores.length ? '' : 'disabled' %>>
+                <i class="bi bi-plus-lg me-1"></i>Nuevo insumo
+            </button>
+        </div>
+    </div>
+
+    <% if (contexto.alcance === 'grupo' && !grupo) { %>
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            No tienes un grupo asignado. Un administrativo debe asignarte uno para consultar insumos.
+        </div>
+    <% } %>
+
+    <% if (resumen.bajos > 0) { %>
+        <div class="alert alert-warning shadow-sm">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                <strong>Recursos bajos: <%= resumen.bajos %> insumo<%= resumen.bajos === 1 ? '' : 's' %> en el mínimo o por debajo.</strong>
+            </div>
+            <ul class="mb-0 small">
+                <% insumos.filter((insumo) => insumo.bajoStock).forEach((insumo) => { %>
+                    <li>
+                        <strong><%= insumo.menor %></strong> · <%= insumo.tipo %>:
+                        quedan <%= insumo.disponibleTexto %> y el mínimo es <%= insumo.minimoTexto %>.
+                    </li>
+                <% }); %>
+            </ul>
+        </div>
+    <% } %>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-4">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <p class="text-muted small mb-1">Insumos registrados</p>
+                <p class="display-6 fw-bold mb-0"><%= resumen.total %></p>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-4">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <p class="text-muted small mb-1">Recursos bajos</p>
+                <p class="display-6 fw-bold text-warning mb-0"><%= resumen.bajos %></p>
+            </div></div>
+        </div>
+        <div class="col-12 col-lg-4">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body">
+                <p class="text-muted small mb-1">Agotados</p>
+                <p class="display-6 fw-bold text-danger mb-0"><%= resumen.agotados %></p>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h5 mb-0">Inventario</h2>
+                <p class="text-muted small mb-0">Cada consumo registra quién actualizó el inventario.</p>
+            </div>
+            <span class="badge bg-secondary"><%= insumos.length %> insumo<%= insumos.length === 1 ? '' : 's' %></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Menor</th>
+                        <th>Tipo</th>
+                        <th>Disponible</th>
+                        <th>Mínimo</th>
+                        <th>Consumo diario</th>
+                        <th>Estado</th>
+                        <th>Actualizado por</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <% if (!insumos.length) { %>
+                    <tr><td colspan="8" class="text-center text-muted py-4">
+                        No hay insumos registrados. Usa “Nuevo insumo” para agregar el primero.
+                    </td></tr>
+                <% } %>
+                <% insumos.forEach((insumo) => { %>
+                    <tr class="<%= insumo.agotado ? 'table-danger' : (insumo.bajoStock ? 'table-warning' : '') %>">
+                        <td>
+                            <span class="fw-semibold"><%= insumo.menor %></span>
+                            <div class="small text-muted"><%= insumo.grupo_clave || 'Sin grupo' %></div>
+                        </td>
+                        <td><%= insumo.tipo %></td>
+                        <td class="fw-bold"><%= insumo.disponibleTexto %></td>
+                        <td><%= insumo.minimoTexto %></td>
+                        <td><%= insumo.consumoTexto %></td>
+                        <td>
+                            <% if (insumo.agotado) { %>
+                                <span class="badge bg-danger">Agotado</span>
+                            <% } else if (insumo.bajoStock) { %>
+                                <span class="badge bg-warning text-dark">Recursos bajos</span>
+                            <% } else { %>
+                                <span class="badge bg-success">Suficiente</span>
+                            <% } %>
+                        </td>
+                        <td class="small">
+                            <%= insumo.actualizado_por_nombre || 'Sistema' %>
+                            <div class="text-muted"><%= insumo.actualizado_en || '' %></div>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary btn-ajustar"
+                                    data-id="<%= insumo.id %>"
+                                    data-menor="<%= insumo.menor %>"
+                                    data-tipo="<%= insumo.tipo %>"
+                                    data-disponible="<%= insumo.disponibleTexto %>">
+                                Ajustar
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-success btn-consumir"
+                                    data-id="<%= insumo.id %>"
+                                    data-menor="<%= insumo.menor %>"
+                                    data-tipo="<%= insumo.tipo %>"
+                                    data-disponible="<%= insumo.disponibleTexto %>"
+                                    data-consumo="<%= insumo.consumoTexto === '—' ? '' : insumo.consumoTexto %>">
+                                Consumir
+                            </button>
+                        </td>
+                    </tr>
+                <% }); %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<div class="modal fade" id="nuevoInsumoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="nuevoInsumoForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">Nuevo insumo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="insumoMenor">Menor</label>
+                        <select class="form-select" name="menor_id" id="insumoMenor" required>
+                            <option value="">Seleccionar menor</option>
+                            <% menores.forEach((menor) => { %>
+                                <option value="<%= menor.id %>"><%= menor.nombre %> · <%= menor.grupo_clave || 'Sin grupo' %></option>
+                            <% }); %>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="insumoTipo">Tipo de insumo</label>
+                        <input class="form-control" name="tipo" id="insumoTipo" list="tiposInsumo" maxlength="60" required placeholder="Ej. Pañales">
+                        <datalist id="tiposInsumo">
+                            <% tipos.forEach((tipo) => { %><option value="<%= tipo %>"></option><% }); %>
+                        </datalist>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label" for="insumoDisponible">Cantidad disponible</label>
+                            <input type="number" step="0.01" min="0" class="form-control" name="cantidad_disponible" id="insumoDisponible" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="insumoMinimo">Cantidad mínima</label>
+                            <input type="number" step="0.01" min="0" class="form-control" name="cantidad_minima" id="insumoMinimo" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="insumoConsumo">Consumo diario</label>
+                            <input type="number" step="0.01" min="0" class="form-control" name="consumo_diario" id="insumoConsumo" required>
+                            <div class="form-text">Se usa como cantidad sugerida al registrar un consumo.</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar insumo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="ajustarInsumoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="ajustarInsumoForm">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title">Ajustar existencia</h5>
+                        <p class="text-muted small mb-0" id="ajustarDescripcion"></p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="ajustarInsumoId">
+                    <div class="alert alert-light border small">Existencia actual: <strong id="ajustarActual"></strong></div>
+                    <label class="form-label" for="ajustarCantidad">Nueva cantidad disponible</label>
+                    <input type="number" step="0.01" min="0" class="form-control" id="ajustarCantidad" name="cantidad_disponible" required>
+                    <div class="form-text">No se permiten cantidades negativas.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar ajuste</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="consumirInsumoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="consumirInsumoForm">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title">Registrar consumo</h5>
+                        <p class="text-muted small mb-0" id="consumirDescripcion"></p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="consumirInsumoId">
+                    <div class="alert alert-light border small">Disponible: <strong id="consumirDisponible"></strong></div>
+                    <label class="form-label" for="consumirCantidad">Cantidad a consumir</label>
+                    <input type="number" step="0.01" min="0.01" class="form-control" id="consumirCantidad" name="cantidad" required>
+                    <div class="form-text">El sistema impide que la existencia quede en negativo.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Registrar consumo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<%- include('../partials/footer.ejs') -%>
+<script>
+    const nuevoModal = new bootstrap.Modal(document.getElementById('nuevoInsumoModal'));
+    const ajustarModal = new bootstrap.Modal(document.getElementById('ajustarInsumoModal'));
+    const consumirModal = new bootstrap.Modal(document.getElementById('consumirInsumoModal'));
+
+    const enviar = async (url, body, tituloExito) => {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        const result = await response.json();
+        await Swal.fire(
+            result.success ? tituloExito : 'No se pudo completar',
+            result.message || result.error,
+            result.success ? 'success' : 'error'
+        );
+        if (result.success) window.location.reload();
+    };
+
+    document.getElementById('nuevoInsumoButton')?.addEventListener('click', () => {
+        document.getElementById('nuevoInsumoForm').reset();
+        nuevoModal.show();
+    });
+
+    document.querySelectorAll('.btn-ajustar').forEach((button) => {
+        button.addEventListener('click', () => {
+            document.getElementById('ajustarInsumoId').value = button.dataset.id;
+            document.getElementById('ajustarDescripcion').textContent = `${button.dataset.menor} · ${button.dataset.tipo}`;
+            document.getElementById('ajustarActual').textContent = button.dataset.disponible;
+            document.getElementById('ajustarCantidad').value = button.dataset.disponible;
+            ajustarModal.show();
+        });
+    });
+
+    document.querySelectorAll('.btn-consumir').forEach((button) => {
+        button.addEventListener('click', () => {
+            document.getElementById('consumirInsumoId').value = button.dataset.id;
+            document.getElementById('consumirDescripcion').textContent = `${button.dataset.menor} · ${button.dataset.tipo}`;
+            document.getElementById('consumirDisponible').textContent = button.dataset.disponible;
+            document.getElementById('consumirCantidad').value = button.dataset.consumo || '';
+            consumirModal.show();
+        });
+    });
+
+    document.getElementById('nuevoInsumoForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = Object.fromEntries(new FormData(event.target));
+        await enviar('/insumos', data, 'Insumo registrado');
+    });
+
+    document.getElementById('ajustarInsumoForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const id = document.getElementById('ajustarInsumoId').value;
+        const data = Object.fromEntries(new FormData(event.target));
+        await enviar(`/insumos/${id}/ajustar`, data, 'Existencia ajustada');
+    });
+
+    document.getElementById('consumirInsumoForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const id = document.getElementById('consumirInsumoId').value;
+        const data = Object.fromEntries(new FormData(event.target));
+        await enviar(`/insumos/${id}/consumo`, data, 'Consumo registrado');
+    });
+</script>
+</body>
+</html>
