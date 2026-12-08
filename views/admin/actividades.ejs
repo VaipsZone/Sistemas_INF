@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Actividades asignadas - TastyApp</title>
+    <%- include('../partials/head.ejs') -%>
+</head>
+<body class="bg-light">
+<%- include('../partials/navbar.ejs') -%>
+<main id="contenido" class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <p class="text-primary fw-semibold mb-1">Área administrativa</p>
+            <h1 class="fw-bold mb-1">Actividades asignadas</h1>
+            <p class="text-muted mb-0">Los encargados solo ejecutan las actividades que cargues aquí.</p>
+        </div>
+    </div>
+
+    <div id="mensajes" role="status" aria-live="polite" class="mb-3"></div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <form class="row g-2 align-items-end" method="GET" action="/admin/actividades">
+                <div class="col-12 col-sm-auto">
+                    <label class="form-label fw-semibold" for="fechaActividades">Fecha</label>
+                    <input class="form-control" type="date" id="fechaActividades" name="fecha"
+                           value="<%= fecha %>" min="<%= hoy %>" max="<%= finSemana || hoy %>">
+                </div>
+                <div class="col-12 col-sm-auto">
+                    <button class="btn btn-primary" type="submit"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Ver día</button>
+                    <a class="btn btn-outline-secondary" href="/admin/actividades">Hoy</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white"><h2 class="h5 mb-0"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Asignar actividad</h2></div>
+        <div class="card-body">
+            <form id="actividadAsignadaForm" class="row g-3">
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-semibold" for="actGrupo">Grupo</label>
+                    <select class="form-select" id="actGrupo" name="grupo_id" required>
+                        <option value="">Seleccionar grupo</option>
+                        <% grupos.forEach((grupo) => { %>
+                            <option value="<%= grupo.id %>"><%= grupo.clave %> · <%= grupo.nombre %></option>
+                        <% }); %>
+                    </select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-semibold" for="actTipo">Tipo de actividad</label>
+                    <select class="form-select" id="actTipo" name="tipo_actividad" required>
+                        <option value="">Seleccionar tipo</option>
+                        <% tiposActividad.forEach((tipo) => { %>
+                            <option value="<%= tipo.clave %>"><%= tipo.etiqueta %></option>
+                        <% }); %>
+                    </select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-semibold" for="actFecha">Fecha</label>
+                    <input class="form-control" type="date" id="actFecha" name="fecha" value="<%= fecha %>" min="<%= hoy %>" max="<%= finSemana || hoy %>">
+                    <div class="form-text">Solo lunes a sábado de esta semana. Hoy únicamente antes de las 09:00 (hora del servidor); si se deja vacía se usa la fecha del servidor.</div>
+                    <% if (!puedeAsignarHoy) { %>
+                        <div class="alert alert-warning py-2 small mt-2" role="status">El registro para hoy cerró a las 09:00. Aún puedes asignar actividades a los días posteriores de lunes a sábado.</div>
+                    <% } %>
+                </div>
+                <div class="col-12 col-md-8">
+                    <label class="form-label fw-semibold" for="actTitulo">Título</label>
+                    <input class="form-control" type="text" id="actTitulo" name="titulo" minlength="3" maxlength="150" required>
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold" for="actDescripcion">Descripción</label>
+                    <textarea class="form-control" id="actDescripcion" name="descripcion" rows="2" maxlength="500"
+                              placeholder="Indicaciones para el encargado"></textarea>
+                </div>
+                <div class="col-12">
+                    <button class="btn btn-primary" type="submit">
+                        <i class="bi bi-journal-plus me-1" aria-hidden="true"></i>Asignar actividad
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h2 class="h5 mb-0">Actividades de <%= fecha %></h2>
+            <span class="badge bg-secondary"><%= actividades.length %> actividad<%= actividades.length === 1 ? '' : 'es' %></span>
+        </div>
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Actividades asignadas por grupo">
+            <table class="table align-middle mb-0">
+                <caption class="visually-hidden">Actividades asignadas por grupo en la fecha seleccionada</caption>
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Grupo</th>
+                        <th scope="col">Actividad</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Resultado</th>
+                        <th scope="col" class="text-center">Incidencias</th>
+                        <th scope="col" class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (!actividades.length) { %>
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">No hay actividades asignadas para esta fecha.</td>
+                        </tr>
+                    <% } else { %>
+                        <% actividades.forEach((actividad) => { %>
+                            <tr>
+                                <td>
+                                    <span class="badge bg-primary"><%= actividad.grupo_clave %></span>
+                                    <span class="text-muted small"><%= actividad.grupo_nombre %></span>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold"><%= actividad.titulo %></div>
+                                    <% if (actividad.descripcion) { %>
+                                        <div class="text-muted small"><%= actividad.descripcion %></div>
+                                    <% } %>
+                                    <div class="text-muted small">
+                                        Creada <%= actividad.hora_creacion %><%= actividad.creado_por_nombre ? ' por ' + actividad.creado_por_nombre : '' %>
+                                    </div>
+                                </td>
+                                <td><span class="badge bg-secondary"><%= actividad.tipoActividadLabel %></span></td>
+                                <td><span class="badge <%= actividad.estadoBadge %>"><%= actividad.estadoLabel %></span></td>
+                                <td class="text-center"><%= actividad.incidencias %></td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-danger js-eliminar"
+                                            data-id="<%= actividad.id %>"
+                                            aria-label="Eliminar la actividad <%= actividad.titulo %>">
+                                        <i class="bi bi-trash" aria-hidden="true"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+<%- include('../partials/footer.ejs') -%>
+<script>
+const mensajes = document.getElementById('mensajes');
+const mostrarMensaje = (texto, tipo) => {
+    if (!mensajes) return;
+    mensajes.innerHTML = '<div class="alert alert-' + tipo + ' mb-0" role="alert"></div>';
+    mensajes.firstChild.textContent = texto;
+};
+
+const formActividad = document.getElementById('actividadAsignadaForm');
+if (formActividad) {
+    formActividad.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const boton = formActividad.querySelector('button[type="submit"]');
+        boton.disabled = true;
+        try {
+            const response = await fetch('/admin/actividades', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.fromEntries(new FormData(formActividad)))
+            });
+            const result = await response.json().catch(() => ({}));
+            if (response.ok) {
+                mostrarMensaje(result.message || 'Actividad asignada.', 'success');
+                setTimeout(() => location.reload(), 700);
+            } else {
+                mostrarMensaje(result.error || 'No se pudo asignar la actividad.', 'danger');
+            }
+        } catch (error) {
+            mostrarMensaje('No se pudo conectar con el servidor.', 'danger');
+        } finally {
+            boton.disabled = false;
+        }
+    });
+}
+
+document.querySelectorAll('.js-eliminar').forEach((boton) => {
+    boton.addEventListener('click', async () => {
+        const confirmacion = await Swal.fire({
+            title: '¿Eliminar la actividad?',
+            text: 'Se borrarán también su resultado e incidencias.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, eliminar',
+            cancelButtonText: 'Cancelar'
+        });
+        if (!confirmacion.isConfirmed) return;
+        boton.disabled = true;
+        try {
+            const response = await fetch('/admin/actividades/' + boton.dataset.id + '/eliminar', { method: 'POST' });
+            const result = await response.json().catch(() => ({}));
+            if (response.ok) {
+                mostrarMensaje(result.message || 'Actividad eliminada.', 'success');
+                setTimeout(() => location.reload(), 700);
+            } else {
+                mostrarMensaje(result.error || 'No se pudo eliminar.', 'danger');
+                boton.disabled = false;
+            }
+        } catch (error) {
+            mostrarMensaje('No se pudo conectar con el servidor.', 'danger');
+            boton.disabled = false;
+        }
+    });
+});
+</script>
+</body>
+</html>

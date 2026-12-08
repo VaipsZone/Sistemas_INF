@@ -1,17 +1,30 @@
 import db from "../database/db.js";
 import {
     filtroMenores,
+    listarMenoresVisibles,
     obtenerAccesoMenor,
     obtenerContextoAlcance,
     obtenerHoyBaseDatos,
 } from "../lib/acceso.js";
 import {
     badgeEstadoReporte,
+    badgeGravedad,
     ESTADOS_REPORTE,
     etiquetaEstadoReporte,
+    etiquetaGravedad,
+    etiquetaTipoEvento,
     etiquetasSintomas,
+    GRAVEDADES_EVENTO,
+    normalizarSintomas,
+    SINTOMAS,
+    TIPOS_EVENTO_MEDICO,
+    validarEventoMedico,
     validarReporteSalud,
 } from "../lib/sprint4.js";
+import {
+    puedeRegistrarConducta,
+    validarReporteConducta,
+} from "../lib/conducta.js";
 
 export const getReportes = async (req, res) => {
     let connection;
@@ -23,6 +36,8 @@ export const getReportes = async (req, res) => {
 
         const [filas] = await connection.query(`
             SELECT r.id, r.menor_id, r.sintomas, r.descripcion, r.estado,
+                   r.tipo_evento, TIME_FORMAT(r.hora_evento, '%H:%i') AS hora_evento,
+                   r.lugar_evento, r.gravedad,
                    DATE_FORMAT(r.fecha_reporte, '%Y-%m-%d %H:%i') AS fecha_reporte,
                    DATE_FORMAT(r.fecha_atencion, '%Y-%m-%d %H:%i') AS fecha_atencion,
                    r.nota_atencion,
@@ -43,9 +58,13 @@ export const getReportes = async (req, res) => {
 
         const reportes = filas.map((fila) => ({
             ...fila,
+            tieneSintomas: normalizarSintomas(fila.sintomas).length > 0,
             sintomasTexto: etiquetasSintomas(fila.sintomas),
             estadoLabel: etiquetaEstadoReporte(fila.estado),
             estadoBadge: badgeEstadoReporte(fila.estado),
+            tipoEventoLabel: etiquetaTipoEvento(fila.tipo_evento),
+            gravedadLabel: etiquetaGravedad(fila.gravedad),
+            gravedadBadge: badgeGravedad(fila.gravedad),
         }));
 
         let pendientes = 0;
@@ -64,12 +83,24 @@ export const getReportes = async (req, res) => {
         enAtencion = Number(contadores?.enAtencion) || 0;
         atendidosHoy = Number(contadores?.atendidosHoy) || 0;
 
+        // Solo el administrativo crea reportes desde esta pantalla; Enfermería
+        // únicamente atiende. La lista respeta el alcance del usuario.
+        const puedeCrear = req.user?.role === "administrativo";
+        const menores = puedeCrear
+            ? await listarMenoresVisibles(connection, contexto)
+            : [];
+
         res.render("enfermeria/reportes", {
             reportes,
             contadores: { pendientes, enAtencion, atendidosHoy },
             contexto,
             grupo: contexto.grupo,
             hoy,
+            puedeCrear,
+            menores,
+            sintomasCatalogo: SINTOMAS,
+            tiposEvento: TIPOS_EVENTO_MEDICO.map((clave) => ({ clave, etiqueta: etiquetaTipoEvento(clave) })),
+            gravedades: GRAVEDADES_EVENTO.map((clave) => ({ clave, etiqueta: etiquetaGravedad(clave) })),
         });
     } catch (error) {
         console.error("Error obteniendo reportes de salud:", error);
@@ -86,6 +117,75 @@ export const crearReporte = async (req, res) => {
     }
 
     const validacion = validarReporteSalud(req.body);
+    const evento = validarEventoMedico(req.body);
+    const errores = [...validacion.errores, ...evento.errores];
+    if (errores.length) {
+        return res.status(400).json({
+            error: errores.join(" "),
+            errores,
+        });
+    }
+
+    let connection;
+    try {
+        connection = await db.pool.getConnection();
+        await connection.beginTransaction();
+
+        const acceso = await obtenerAccesoMenor(connection, req.user, menorId);
+        if (!acceso.ok) {
+            await connection.rollback();
+            return res.status(acceso.status).json({ error: acceso.error });
+        }
+
+        const datos = validacion.datos;
+        const eventoDatos = evento.datos;
+        // El estado y la fecha los asigna la base: nunca se confía en el navegador.
+        // Los reportes nuevos nacen pendientes de Enfermería (estado por defecto).
+        const [resultado] = await connection.query(`
+            INSERT INTO reportes_salud
+                (menor_id, sintomas, descripcion, tipo_evento, hora_evento, lugar_evento, gravedad, reportado_por)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `, [
+            menorId,
+            datos.sintomas.join(","),
+            datos.descripcion,
+            eventoDatos.tipoEvento,
+            eventoDatos.horaEvento,
+            eventoDatos.lugarEvento,
+            eventoDatos.gravedad,
+            req.user.id,
+        ]);
+
+        await connection.commit();
+        res.status(201).json({
+            success: true,
+            id: resultado.insertId,
+            message: "Reporte enviado a Enfermería.",
+        });
+    } catch (error) {
+        await connection?.rollback();
+        console.error("Error creando reporte de salud:", error);
+        res.status(500).json({ error: "No se pudo enviar el reporte" });
+    } finally {
+        connection?.release();
+    }
+};
+
+/**
+ * Sprint 6: registro diario de conducta. Independiente de reportes_salud:
+ * no se clasifica como incidente médico y no llega a Enfermería.
+ */
+export const crearReporteConducta = async (req, res) => {
+    if (!puedeRegistrarConducta(req.user?.role)) {
+        return res.status(403).json({ error: "No tienes permiso para registrar conducta" });
+    }
+
+    const menorId = Number(req.body?.menor_id);
+    if (!Number.isInteger(menorId)) {
+        return res.status(400).json({ error: "Selecciona un menor válido" });
+    }
+
+    const validacion = validarReporteConducta(req.body);
     if (!validacion.ok) {
         return res.status(400).json({
             error: validacion.errores.join(" "),
@@ -105,27 +205,21 @@ export const crearReporte = async (req, res) => {
         }
 
         const datos = validacion.datos;
-        // El estado y la fecha los asigna la base: nunca se confía en el navegador.
         const [resultado] = await connection.query(`
-            INSERT INTO reportes_salud (menor_id, sintomas, descripcion, reportado_por)
+            INSERT INTO reportes_conducta (menor_id, descripcion, hora_evento, reportado_por)
             VALUES (?, ?, ?, ?)
-        `, [
-            menorId,
-            datos.sintomas.join(","),
-            datos.descripcion,
-            req.user.id,
-        ]);
+        `, [menorId, datos.descripcion, datos.horaEvento, req.user.id]);
 
         await connection.commit();
         res.status(201).json({
             success: true,
             id: resultado.insertId,
-            message: "Reporte enviado a Enfermería.",
+            message: "Registro de conducta guardado.",
         });
     } catch (error) {
         await connection?.rollback();
-        console.error("Error creando reporte de salud:", error);
-        res.status(500).json({ error: "No se pudo enviar el reporte" });
+        console.error("Error creando registro de conducta:", error);
+        res.status(500).json({ error: "No se pudo guardar el registro de conducta" });
     } finally {
         connection?.release();
     }

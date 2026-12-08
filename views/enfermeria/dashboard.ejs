@@ -10,10 +10,9 @@
 </head>
 <body class="bg-light">
 <%- include('../partials/navbar.ejs') -%>
-<main class="container py-5">
+<main id="contenido" class="container py-5">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div>
-            <p class="text-primary fw-semibold mb-1">Sprint 4 · Enfermería y comedor</p>
             <h1 class="fw-bold mb-1">Dashboard de Enfermería</h1>
             <p class="text-muted mb-0">Resumen del día: reportes de salud, medicamentos, somatometrías e insumos.</p>
         </div>
@@ -135,15 +134,16 @@
                         <a href="/enfermeria/reportes" class="btn btn-sm btn-outline-primary">Ver todos</a>
                     </div>
                 </div>
-                <div class="table-responsive">
+                <div class="table-responsive" tabindex="0" role="region" aria-label="Reportes de salud pendientes o en atención">
                     <table class="table table-hover align-middle mb-0">
+                        <caption class="visually-hidden">Reportes de salud pendientes o en atención</caption>
                         <thead class="table-light">
                             <tr>
-                                <th>Menor</th>
-                                <th>Síntomas</th>
-                                <th>Reportó</th>
-                                <th>Fecha</th>
-                                <th>Estado</th>
+                                <th scope="col">Menor</th>
+                                <th scope="col">Síntomas</th>
+                                <th scope="col">Reportó</th>
+                                <th scope="col">Fecha</th>
+                                <th scope="col">Estado</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -192,13 +192,14 @@
                         <a href="/enfermeria/somatometrias" class="btn btn-sm btn-outline-primary">Registrar</a>
                     </div>
                 </div>
-                <div class="table-responsive">
+                <div class="table-responsive" tabindex="0" role="region" aria-label="Menores con somatometría pendiente">
                     <table class="table table-hover align-middle mb-0">
+                        <caption class="visually-hidden">Menores con somatometría pendiente</caption>
                         <thead class="table-light">
                             <tr>
-                                <th>Menor</th>
-                                <th>Última</th>
-                                <th class="text-end">Días</th>
+                                <th scope="col">Menor</th>
+                                <th scope="col">Última</th>
+                                <th scope="col" class="text-end">Días</th>
                             </tr>
                         </thead>
                         <tbody>

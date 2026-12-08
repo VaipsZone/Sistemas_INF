@@ -27,10 +27,10 @@
                             <p class="text-secondary">Accede a la app</p>
                          </div>
                          <!-- SOCIAL LOGIN -->
-                          <button class="btn btn-outline-custom btn-lg w-100 mb-3">
+                          <button type="button" class="btn btn-outline-custom btn-lg w-100 mb-3">
                             <i class="bi bi-apple text-primary me-1 fs-6"></i> Continuar con Apple ID 
                           </button>
-                          <button class="btn btn-outline-custom btn-lg w-100 mb-2">
+                          <button type="button" class="btn btn-outline-custom btn-lg w-100 mb-2">
                             <i class="bi bi-google text-danger me-1 fs-6"></i> Continuar con Google 
                           </button>
                          
@@ -42,18 +42,25 @@
                          <!--/ DIVISOR -->
                          <!-- FORM -->
                           <form action="#">
-                             <div class="input-group mb-3">
-                                 <span class="input-group-text bg-white">
-                                     <i class="bi bi-person-circle"></i>
-                                 </span>
-                                 <input type="email" name="email" class="form-control form-control-lg fs-6" placeholder="Email" required>
+                             <div class="mb-3">
+                                 <label for="loginEmail" class="visually-hidden">Correo electrónico</label>
+                                 <div class="input-group">
+                                     <span class="input-group-text bg-white" aria-hidden="true">
+                                         <i class="bi bi-person-circle"></i>
+                                     </span>
+                                     <input type="email" name="email" id="loginEmail" autocomplete="email" class="form-control form-control-lg fs-6" placeholder="Email" required>
+                                 </div>
                              </div>
-                             <div class="input-group mb-3">
-                                 <span class="input-group-text bg-white">
-                                     <i class="bi bi-shield-lock-fill"></i>
-                                 </span>
-                                 <input type="password" name="password" minlength="8" class="form-control form-control-lg fs-6" placeholder="Contraseña" required>
+                             <div class="mb-3">
+                                 <label for="loginPassword" class="visually-hidden">Contraseña</label>
+                                 <div class="input-group">
+                                     <span class="input-group-text bg-white" aria-hidden="true">
+                                         <i class="bi bi-shield-lock-fill"></i>
+                                     </span>
+                                     <input type="password" name="password" id="loginPassword" autocomplete="current-password" minlength="8" class="form-control form-control-lg fs-6" placeholder="Contraseña" required>
+                                 </div>
                              </div>
+                             <div id="loginError" class="text-danger small mb-2" role="alert" aria-live="assertive"></div>
                              <div class="input-group mb-3 d-flex justify-content-between">
                                  <div class="form-check">
                                      <input type="checkbox" class="form-check-input me-2" id="rememberMe">
@@ -61,16 +68,15 @@
                                  </div>
                                  <a href="#"><small>¿Olvidaste tu contraseña?</small></a>
                              </div>
-                                 <button class="btn btn-primary btn-lg w-100">Iniciar sesión</button>
+                                 <button type="submit" class="btn btn-primary btn-lg w-100">Iniciar sesión</button>
                           </form>    
                          <!--/ FORM-->
-                          <div class="mt-4 text-center">
-                             <p class="text-secondary">¿No tienes una cuenta? <a href="/register">Regístrate</a></p>
-                          </div>
 
                           <!-- SweetAlert2 initialization -->
                           <script>
                               const form = document.querySelector('form');
+                              const errorDiv = document.getElementById('loginError');
+                              const mostrarError = (mensaje) => { if (errorDiv) errorDiv.textContent = mensaje || ''; };
                               if (form) {
                                   form.addEventListener('submit', async (e) => {
                                       e.preventDefault();
@@ -92,14 +98,17 @@
                                               });
                                               window.location.href = '/menu';
                                           } else {
+                                              const mensaje = data.message || data.error || 'Credenciales inválidas';
+                                              mostrarError(mensaje);
                                               Swal.fire({
                                                   title: 'Error',
-                                                  text: data.message || data.error || 'Credenciales inválidas',
+                                                  text: mensaje,
                                                   icon: 'error',
                                                   confirmButtonText: 'Cerrar'
                                               });
                                           }
                                       } catch (err) {
+                                          mostrarError('Error de comunicación');
                                           Swal.fire({
                                               title: 'Error',
                                               text: 'Error de comunicación',

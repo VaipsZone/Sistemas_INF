@@ -5,14 +5,47 @@
     <%- include('../partials/head.ejs') -%>
     <style>
         .form-card { border-left: 4px solid #0d6efd; }
+        .somatometria-item { cursor: pointer; }
+        .somatometria-item.is-selected {
+            background-color: #e7f1ff;
+            border-left: 4px solid #0d6efd;
+            padding-left: calc(1rem - 4px);
+        }
+        .somatometria-item:focus-visible {
+            outline: 3px solid rgba(13, 110, 253, 0.45);
+            outline-offset: -3px;
+            position: relative;
+            z-index: 2;
+        }
+        .avatar-placeholder {
+            width: 3.5rem;
+            height: 3.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+            background-color: #e9ecef;
+            color: #6c757d;
+            font-size: 1.5rem;
+        }
     </style>
 </head>
 <body class="bg-light">
 <%- include('../partials/navbar.ejs') -%>
-<main class="container py-5">
+<%
+    const listaMenores = Array.isArray(menores) ? menores : [];
+    const listaPendientes = Array.isArray(pendientes) ? pendientes : [];
+    const historial = historialPorMenor && typeof historialPorMenor === 'object' ? historialPorMenor : {};
+    // Los históricos llegan como texto ya formateado (o null): se normaliza el vacío a "—".
+    const textoHistorial = (valor, vacio = '—') => {
+        if (valor === null || valor === undefined) return vacio;
+        const limpio = String(valor).trim();
+        return limpio ? limpio : vacio;
+    };
+%>
+<main id="contenido" class="container py-5">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div>
-            <p class="text-primary fw-semibold mb-1">Sprint 4 · Enfermería y comedor</p>
             <h1 class="fw-bold mb-1">Somatometrías</h1>
             <p class="text-muted mb-0">Registra peso y estatura de los menores y revisa su evolución.</p>
         </div>
@@ -35,7 +68,7 @@
         </div>
     <% } %>
 
-    <div class="row g-4 mb-5">
+    <div class="row g-4">
         <div class="col-lg-5">
             <div class="card shadow-sm border-0 form-card h-100">
                 <div class="card-header bg-white">
@@ -46,35 +79,42 @@
                         <i class="bi bi-info-circle me-1"></i>
                         La fecha se asigna automáticamente con el día actual del servidor. No se acepta una fecha del navegador.
                     </div>
-                    <form id="somatometriaForm">
-                        <div class="mb-3">
-                            <label class="form-label" for="somatometriaMenor">Menor</label>
-                            <select class="form-select" name="menor_id" id="somatometriaMenor" required>
-                                <option value="">Seleccionar menor</option>
-                                <% menores.forEach((menor) => { %>
-                                    <option value="<%= menor.id %>"><%= menor.nombre %> · <%= menor.grupo_clave || 'Sin grupo' %></option>
-                                <% }); %>
-                            </select>
+                    <% if (!listaMenores.length) { %>
+                        <div class="alert alert-warning mb-0">
+                            <i class="bi bi-exclamation-triangle me-1"></i>
+                            No hay menores visibles disponibles para registrar somatometrías.
                         </div>
-                        <div class="row g-3">
-                            <div class="col-sm-6">
-                                <label class="form-label" for="somatometriaPeso">Peso (kg)</label>
-                                <input type="number" class="form-control" name="peso_kg" id="somatometriaPeso"
-                                       step="0.01" min="0.5" max="80" required placeholder="Ej. 18.5">
+                    <% } else { %>
+                        <form id="somatometriaForm">
+                            <div class="mb-3">
+                                <label class="form-label" for="somatometriaMenor">Menor</label>
+                                <select class="form-select" name="menor_id" id="somatometriaMenor" required>
+                                    <option value="">Seleccionar menor</option>
+                                    <% listaMenores.forEach((menor) => { %>
+                                        <option value="<%= menor.id %>"><%= menor.nombre %> · <%= menor.grupo_clave || 'Sin grupo' %></option>
+                                    <% }); %>
+                                </select>
                             </div>
-                            <div class="col-sm-6">
-                                <label class="form-label" for="somatometriaEstatura">Estatura (cm)</label>
-                                <input type="number" class="form-control" name="estatura_cm" id="somatometriaEstatura"
-                                       step="0.1" min="20" max="150" required placeholder="Ej. 105.4">
+                            <div class="row g-3">
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="somatometriaPeso">Peso (kg)</label>
+                                    <input type="number" class="form-control" name="peso_kg" id="somatometriaPeso"
+                                           step="0.01" min="0.5" max="80" required placeholder="Ej. 18.5">
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="somatometriaEstatura">Estatura (cm)</label>
+                                    <input type="number" class="form-control" name="estatura_cm" id="somatometriaEstatura"
+                                           step="0.1" min="20" max="150" required placeholder="Ej. 105.4">
+                                </div>
                             </div>
-                        </div>
-                        <div class="mb-3 mt-3">
-                            <label class="form-label" for="somatometriaObservaciones">Observaciones</label>
-                            <textarea class="form-control" name="observaciones" id="somatometriaObservaciones"
-                                      rows="3" maxlength="500" placeholder="Opcional: notas sobre la medición"></textarea>
-                        </div>
-                        <button type="submit" class="btn btn-primary w-100">Registrar medición</button>
-                    </form>
+                            <div class="mb-3 mt-3">
+                                <label class="form-label" for="somatometriaObservaciones">Observaciones</label>
+                                <textarea class="form-control" name="observaciones" id="somatometriaObservaciones"
+                                          rows="3" maxlength="500" placeholder="Opcional: notas sobre la medición"></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Registrar medición</button>
+                        </form>
+                    <% } %>
                 </div>
             </div>
         </div>
@@ -86,167 +126,328 @@
                         <h2 class="h5 mb-0">Pendientes de medición</h2>
                         <p class="text-muted small mb-0">Menores con medición vencida o sin registro.</p>
                     </div>
-                    <span class="badge bg-warning text-dark"><%= pendientes.length %> pendiente<%= pendientes.length === 1 ? '' : 's' %></span>
+                    <span class="badge bg-warning text-dark"><%= listaPendientes.length %> pendiente<%= listaPendientes.length === 1 ? '' : 's' %></span>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Menor</th>
-                                <th>Última medición</th>
-                                <th class="text-end">Días</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                        <% if (!pendientes.length) { %>
-                            <tr>
-                                <td colspan="3" class="text-center text-muted py-4">
-                                    <i class="bi bi-check2-circle me-1"></i>
-                                    Todos los menores tienen somatometría reciente.
-                                </td>
-                            </tr>
-                        <% } %>
-                        <% pendientes.forEach((pendiente) => { %>
-                            <%
-                                const diasPendiente = pendiente.dias;
-                                const badgePendiente = (diasPendiente === null || diasPendiente === undefined || Number(diasPendiente) > 30)
-                                    ? 'bg-danger'
-                                    : (Number(diasPendiente) >= 15 ? 'bg-warning text-dark' : 'bg-success');
+                <div class="card-body">
+                    <% if (!listaPendientes.length) { %>
+                        <div class="alert alert-success mb-0">
+                            <i class="bi bi-check2-circle me-1"></i>
+                            Todos los menores tienen somatometría reciente.
+                        </div>
+                    <% } else { %>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="buscarPendiente">Buscar menor</label>
+                            <div class="input-group">
+                                <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
+                                <input type="search" class="form-control" id="buscarPendiente"
+                                       placeholder="Nombre o grupo" autocomplete="off"
+                                       aria-describedby="buscarAyuda">
+                            </div>
+                            <div class="form-text" id="buscarAyuda">
+                                <span id="resultadoBusqueda" role="status" aria-live="polite">
+                                    Mostrando <%= listaPendientes.length %> de <%= listaPendientes.length %> pendientes.
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="list-group" role="listbox" aria-label="Menores pendientes de medición" id="listaPendientes">
+                            <% listaPendientes.forEach((pendiente) => {
+                                const clave = String(pendiente.id);
+                                const registros = historial[clave] ?? historial[pendiente.id] ?? [];
+                                const busqueda = [pendiente.nombre, pendiente.grupo_clave, pendiente.grupo_nombre]
+                                    .filter(Boolean)
+                                    .join(' ')
+                                    .toLowerCase();
+                                const estadoLabel = pendiente.estadoLabel || 'Sin estado';
+                                const estadoBadge = pendiente.estadoBadge || 'bg-secondary';
                             %>
-                            <tr>
-                                <td>
-                                    <span class="fw-semibold"><%= pendiente.nombre %></span>
-                                    <div class="small text-muted"><%= pendiente.grupo_clave || 'Sin grupo' %></div>
-                                </td>
-                                <td class="small text-muted text-nowrap"><%= pendiente.ultima_fecha || 'Sin registro' %></td>
-                                <td class="text-end">
-                                    <span class="badge <%= badgePendiente %>"><%= pendiente.diasTexto || 'Sin medición' %></span>
-                                </td>
-                            </tr>
-                        <% }); %>
-                        </tbody>
-                    </table>
+                                <div class="list-group-item somatometria-item border-start-0 border-end-0"
+                                     role="option" tabindex="0" aria-selected="false"
+                                     data-menor-id="<%= pendiente.id %>"
+                                     data-busqueda="<%= busqueda %>"
+                                     aria-controls="detalle-<%= pendiente.id %>">
+                                    <div class="d-flex justify-content-between align-items-start gap-3">
+                                        <div class="min-w-0">
+                                            <div class="fw-semibold text-break"><%= pendiente.nombre %></div>
+                                            <div class="small text-muted"><%= pendiente.grupo_clave || 'Sin grupo' %></div>
+                                        </div>
+                                        <div class="text-end">
+                                            <span class="badge <%= estadoBadge %>"><%= estadoLabel %></span>
+                                            <div class="small text-muted text-nowrap mt-1">
+                                                <%= pendiente.diasTexto || 'Sin medición' %>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            <% }); %>
+                        </div>
+                        <div class="alert alert-light border text-center text-muted small mb-0 mt-2"
+                             id="sinCoincidencias" role="status" hidden>
+                            No hay menores que coincidan con la búsqueda.
+                        </div>
+                    <% } %>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="card shadow-sm border-0 mb-4">
-        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div>
-                <h2 class="h5 mb-0">Última medición por menor</h2>
-                <p class="text-muted small mb-0">Estado de la somatometría más reciente de cada menor.</p>
-            </div>
-            <span class="badge bg-secondary"><%= ultimas.length %> menor<%= ultimas.length === 1 ? '' : 'es' %></span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Menor</th>
-                        <th>Fecha</th>
-                        <th>Días</th>
-                        <th>Peso</th>
-                        <th>Estatura</th>
-                        <th>Estado</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <% if (!ultimas.length) { %>
-                    <tr>
-                        <td colspan="6" class="text-center text-muted py-4">Todavía no hay somatometrías registradas.</td>
-                    </tr>
-                <% } %>
-                <% ultimas.forEach((ultima) => { %>
-                    <tr>
-                        <td>
-                            <span class="fw-semibold"><%= ultima.menor %></span>
-                            <div class="small text-muted"><%= ultima.grupo_clave || 'Sin grupo' %></div>
-                        </td>
-                        <td class="small text-nowrap"><%= ultima.fecha || '—' %></td>
-                        <td class="small text-nowrap"><%= ultima.diasTexto || '—' %></td>
-                        <td class="small"><%= ultima.pesoTexto || '—' %></td>
-                        <td class="small"><%= ultima.estaturaTexto || '—' %></td>
-                        <td>
-                            <span class="badge <%= ultima.estadoBadge %>"><%= ultima.estadoLabel %></span>
-                        </td>
-                    </tr>
-                <% }); %>
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <section class="mt-4" aria-labelledby="detalleTitulo">
+        <h2 class="h5 mb-3" id="detalleTitulo">Detalle del menor</h2>
 
-    <div class="card shadow-sm border-0">
-        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div>
-                <h2 class="h5 mb-0">Historial de mediciones</h2>
-                <p class="text-muted small mb-0">Registros más recientes del módulo.</p>
+        <div class="card shadow-sm border-0" id="detalleVacio">
+            <div class="card-body text-center text-muted py-5">
+                <i class="bi bi-person-lines-fill fs-2 d-block mb-2"></i>
+                Selecciona un menor pendiente para ver su ficha y su historial de somatometrías.
             </div>
-            <span class="badge bg-secondary"><%= historial.length %> registro<%= historial.length === 1 ? '' : 's' %></span>
         </div>
-        <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Fecha</th>
-                        <th>Menor</th>
-                        <th>Peso</th>
-                        <th>Estatura</th>
-                        <th>Observaciones</th>
-                        <th>Registró</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <% if (!historial.length) { %>
-                    <tr><td colspan="6" class="text-center text-muted py-4">Sin historial de somatometrías.</td></tr>
-                <% } %>
-                <% historial.forEach((registro) => { %>
-                    <tr>
-                        <td class="small text-nowrap"><%= registro.fecha %></td>
-                        <td>
-                            <%= registro.menor %>
-                            <div class="small text-muted"><%= registro.grupo_clave || 'Sin grupo' %></div>
-                        </td>
-                        <td class="small"><%= registro.pesoTexto || '—' %></td>
-                        <td class="small"><%= registro.estaturaTexto || '—' %></td>
-                        <td class="small text-muted"><%= registro.observaciones || '—' %></td>
-                        <td class="small"><%= registro.registrado_por_nombre || '—' %></td>
-                    </tr>
-                <% }); %>
-                </tbody>
-            </table>
-        </div>
-    </div>
+
+        <% listaPendientes.forEach((pendiente) => {
+            const clave = String(pendiente.id);
+            const registros = historial[clave] ?? historial[pendiente.id] ?? [];
+            const estadoLabel = pendiente.estadoLabel || 'Sin estado';
+            const estadoBadge = pendiente.estadoBadge || 'bg-secondary';
+        %>
+            <article class="card shadow-sm border-0 somatometria-detalle"
+                     id="detalle-<%= pendiente.id %>"
+                     data-menor-id="<%= pendiente.id %>"
+                     tabindex="-1"
+                     aria-labelledby="detalleNombre-<%= pendiente.id %>"
+                     hidden>
+                <div class="card-header bg-white d-flex flex-wrap align-items-center gap-3">
+                    <div class="avatar-placeholder rounded-circle" aria-hidden="true">
+                        <i class="bi bi-person-fill"></i>
+                    </div>
+                    <div class="flex-grow-1 min-w-0">
+                        <h3 class="h5 mb-0 text-break" id="detalleNombre-<%= pendiente.id %>"><%= pendiente.nombre %></h3>
+                        <p class="text-muted small mb-0">
+                            <%= pendiente.grupo_clave || 'Sin grupo' %><% if (pendiente.grupo_nombre) { %> · <%= pendiente.grupo_nombre %><% } %>
+                        </p>
+                    </div>
+                    <span class="badge fs-6 <%= estadoBadge %>"><%= estadoLabel %></span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary btn-cerrar-detalle"
+                            aria-label="Cerrar detalle de <%= pendiente.nombre %>">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 mb-4">
+                        <div class="col-6 col-md-3">
+                            <div class="border rounded-3 p-3 h-100">
+                                <p class="text-muted small text-uppercase mb-1">Última fecha</p>
+                                <p class="fw-semibold mb-0"><%= pendiente.ultima_fecha || 'Sin registro' %></p>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="border rounded-3 p-3 h-100">
+                                <p class="text-muted small text-uppercase mb-1">Días</p>
+                                <p class="fw-semibold mb-0"><%= pendiente.diasTexto || 'Sin registro' %></p>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="border rounded-3 p-3 h-100">
+                                <p class="text-muted small text-uppercase mb-1">Peso</p>
+                                <p class="fw-semibold mb-0"><%= pendiente.pesoTexto || '—' %></p>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="border rounded-3 p-3 h-100">
+                                <p class="text-muted small text-uppercase mb-1">Estatura</p>
+                                <p class="fw-semibold mb-0"><%= pendiente.estaturaTexto || '—' %></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h4 class="h6 mb-0">Historial individual</h4>
+                        <span class="badge bg-secondary">
+                            <%= registros.length %> registro<%= registros.length === 1 ? '' : 's' %>
+                        </span>
+                    </div>
+                    <div class="table-responsive" tabindex="0" role="region" aria-label="Historial de somatometrías">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <caption class="visually-hidden">Historial de somatometrías</caption>
+                            <thead class="table-light">
+                                <tr>
+                                    <th scope="col">Fecha</th>
+                                    <th scope="col">Peso</th>
+                                    <th scope="col">Talla</th>
+                                    <th scope="col">Observaciones</th>
+                                    <th scope="col">Registró</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <% if (!registros.length) { %>
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">
+                                        Sin somatometrías registradas para este menor.
+                                    </td>
+                                </tr>
+                            <% } %>
+                            <% registros.forEach((registro) => { %>
+                                <tr>
+                                    <td class="small text-nowrap"><%= textoHistorial(registro.fecha) %></td>
+                                    <td class="small"><%= textoHistorial(registro.pesoTexto) %></td>
+                                    <td class="small"><%= textoHistorial(registro.estaturaTexto) %></td>
+                                    <td class="small text-muted">
+                                        <%= textoHistorial(registro.observaciones) %>
+                                    </td>
+                                    <td class="small"><%= textoHistorial(registro.registrado_por_nombre) %></td>
+                                </tr>
+                            <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </article>
+        <% }); %>
+    </section>
 </main>
 
 <%- include('../partials/footer.ejs') -%>
 <script>
     const somatometriaForm = document.getElementById('somatometriaForm');
 
-    somatometriaForm.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const submitButton = somatometriaForm.querySelector('button[type="submit"]');
-        submitButton.disabled = true;
-        try {
-            const response = await fetch('/somatometrias', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(Object.fromEntries(new FormData(somatometriaForm))),
+    if (somatometriaForm) {
+        somatometriaForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const submitButton = somatometriaForm.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+            try {
+                const response = await fetch('/somatometrias', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(Object.fromEntries(new FormData(somatometriaForm))),
+                });
+                const result = await response.json();
+                await Swal.fire(
+                    result.success ? 'Somatometría registrada' : 'No se pudo registrar',
+                    result.message || result.error || '',
+                    result.success ? 'success' : 'error'
+                );
+                if (result.success) window.location.reload();
+            } catch (error) {
+                await Swal.fire('Error', 'No se pudo conectar con el servidor.', 'error');
+            } finally {
+                submitButton.disabled = false;
+            }
+        });
+    }
+
+    (() => {
+        const buscar = document.getElementById('buscarPendiente');
+        const lista = document.getElementById('listaPendientes');
+        if (!lista) return;
+
+        const items = Array.from(lista.querySelectorAll('.somatometria-item'));
+        const detalles = Array.from(document.querySelectorAll('.somatometria-detalle'));
+        const detalleVacio = document.getElementById('detalleVacio');
+        const sinCoincidencias = document.getElementById('sinCoincidencias');
+        const resultadoBusqueda = document.getElementById('resultadoBusqueda');
+        const selectorMenor = document.getElementById('somatometriaMenor');
+
+        // Normaliza para que "muñoz" y "munoz" encuentren lo mismo.
+        const normalizar = (valor) => String(valor ?? '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+
+        const seleccionar = (menorId) => {
+            const destino = detalles.find((detalle) => detalle.dataset.menorId === String(menorId)) || null;
+
+            detalles.forEach((detalle) => {
+                detalle.hidden = detalle !== destino;
             });
-            const result = await response.json();
-            await Swal.fire(
-                result.success ? 'Somatometría registrada' : 'No se pudo registrar',
-                result.message || result.error || '',
-                result.success ? 'success' : 'error'
-            );
-            if (result.success) window.location.reload();
-        } catch (error) {
-            await Swal.fire('Error', 'No se pudo conectar con el servidor.', 'error');
-        } finally {
-            submitButton.disabled = false;
-        }
-    });
+            items.forEach((item) => {
+                const activo = Boolean(destino) && item.dataset.menorId === destino.dataset.menorId;
+                item.classList.toggle('is-selected', activo);
+                item.setAttribute('aria-selected', activo ? 'true' : 'false');
+            });
+
+            if (detalleVacio) detalleVacio.hidden = Boolean(destino);
+
+            if (!destino) return;
+
+            // Al elegir a un menor, se preselecciona en el formulario de registro.
+            if (selectorMenor) selectorMenor.value = destino.dataset.menorId;
+
+            destino.focus({ preventScroll: true });
+            destino.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        };
+
+        const filtrar = () => {
+            const termino = normalizar(buscar ? buscar.value : '');
+            let visibles = 0;
+
+            items.forEach((item) => {
+                const coincide = !termino || normalizar(item.dataset.busqueda).includes(termino);
+                item.hidden = !coincide;
+                if (coincide) visibles += 1;
+            });
+
+            if (sinCoincidencias) sinCoincidencias.hidden = visibles > 0;
+            if (resultadoBusqueda) {
+                resultadoBusqueda.textContent = visibles === items.length
+                    ? `Mostrando ${visibles} de ${items.length} pendientes.`
+                    : `Mostrando ${visibles} de ${items.length} pendientes con el filtro actual.`;
+            }
+        };
+
+        const moverFoco = (item, paso) => {
+            const visibles = items.filter((candidato) => !candidato.hidden);
+            if (!visibles.length) return;
+            const indice = visibles.indexOf(item);
+            const siguiente = visibles[Math.min(Math.max(indice + paso, 0), visibles.length - 1)];
+            if (siguiente) siguiente.focus();
+        };
+
+        items.forEach((item) => {
+            item.addEventListener('click', () => seleccionar(item.dataset.menorId));
+
+            item.addEventListener('keydown', (event) => {
+                switch (event.key) {
+                    case 'Enter':
+                    case ' ':
+                    case 'Spacebar':
+                        // Enter y Espacio seleccionan igual que el clic.
+                        event.preventDefault();
+                        seleccionar(item.dataset.menorId);
+                        break;
+                    case 'ArrowDown':
+                        event.preventDefault();
+                        moverFoco(item, 1);
+                        break;
+                    case 'ArrowUp':
+                        event.preventDefault();
+                        moverFoco(item, -1);
+                        break;
+                    case 'Home':
+                        event.preventDefault();
+                        moverFoco(item, -items.length);
+                        break;
+                    case 'End':
+                        event.preventDefault();
+                        moverFoco(item, items.length);
+                        break;
+                    default:
+                        break;
+                }
+            });
+        });
+
+        document.querySelectorAll('.btn-cerrar-detalle').forEach((boton) => {
+            boton.addEventListener('click', () => {
+                const detalle = boton.closest('.somatometria-detalle');
+                const item = detalle
+                    ? items.find((candidato) => candidato.dataset.menorId === detalle.dataset.menorId)
+                    : null;
+                seleccionar(null);
+                if (item && !item.hidden) item.focus();
+            });
+        });
+
+        if (buscar) buscar.addEventListener('input', filtrar);
+        filtrar();
+    })();
 </script>
 </body>
 </html>

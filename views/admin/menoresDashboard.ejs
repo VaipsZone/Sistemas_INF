@@ -14,7 +14,7 @@
 </head>
 <body class="bg-light">
     <%- include('../partials/navbar.ejs') -%>
-    <main class="container py-5 minors-dashboard">
+    <main id="contenido" class="container py-5 minors-dashboard">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
                 <h1 class="fw-bold mb-1">Menores registrados</h1>
@@ -26,9 +26,10 @@
             </div>
         </div>
         <div class="card shadow-sm border-0">
-            <div class="table-responsive">
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Menores registrados">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light"><tr><th>Nombre</th><th>CURP</th><th>Fecha de nacimiento</th><th>Edad</th><th>Grupo</th><th>Familia</th><th>ID</th><th>Estado</th><th></th></tr></thead>
+                    <caption class="visually-hidden">Menores registrados</caption>
+                    <thead class="table-light"><tr><th scope="col">Nombre</th><th scope="col">CURP</th><th scope="col">Fecha de nacimiento</th><th scope="col">Edad</th><th scope="col">Grupo</th><th scope="col">Familia</th><th scope="col">ID</th><th scope="col">Estado</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
                     <tbody>
                     <% if (!menores.length) { %>
                         <tr><td colspan="9" class="text-center py-5">

@@ -11,10 +11,9 @@
 </head>
 <body class="bg-light">
 <%- include('../partials/navbar.ejs') -%>
-<main class="container py-5">
+<main id="contenido" class="container py-5">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div>
-            <p class="text-primary fw-semibold mb-1">Sprint 3 · Inventario personal</p>
             <h1 class="fw-bold mb-1">Insumos por menor</h1>
             <p class="text-muted mb-0">Controla pañales, leche y otros recursos. La alerta se activa al llegar al mínimo.</p>
         </div>
@@ -84,18 +83,19 @@
             </div>
             <span class="badge bg-secondary"><%= insumos.length %> insumo<%= insumos.length === 1 ? '' : 's' %></span>
         </div>
-        <div class="table-responsive">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Inventario de insumos por menor">
             <table class="table table-hover align-middle mb-0">
+                <caption class="visually-hidden">Inventario de insumos por menor</caption>
                 <thead class="table-light">
                     <tr>
-                        <th>Menor</th>
-                        <th>Tipo</th>
-                        <th>Disponible</th>
-                        <th>Mínimo</th>
-                        <th>Consumo diario</th>
-                        <th>Estado</th>
-                        <th>Actualizado por</th>
-                        <th class="text-end">Acciones</th>
+                        <th scope="col">Menor</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Disponible</th>
+                        <th scope="col">Mínimo</th>
+                        <th scope="col">Consumo diario</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Actualizado por</th>
+                        <th scope="col" class="text-end">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -152,12 +152,12 @@
     </div>
 </main>
 
-<div class="modal fade" id="nuevoInsumoModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="nuevoInsumoModal" tabindex="-1" aria-labelledby="nuevoInsumoTitle" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <form id="nuevoInsumoForm">
                 <div class="modal-header">
-                    <h5 class="modal-title">Nuevo insumo</h5>
+                    <h5 class="modal-title" id="nuevoInsumoTitle">Nuevo insumo</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
@@ -202,13 +202,13 @@
     </div>
 </div>
 
-<div class="modal fade" id="ajustarInsumoModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="ajustarInsumoModal" tabindex="-1" aria-labelledby="ajustarInsumoTitle" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <form id="ajustarInsumoForm">
                 <div class="modal-header">
                     <div>
-                        <h5 class="modal-title">Ajustar existencia</h5>
+                        <h5 class="modal-title" id="ajustarInsumoTitle">Ajustar existencia</h5>
                         <p class="text-muted small mb-0" id="ajustarDescripcion"></p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
@@ -229,13 +229,13 @@
     </div>
 </div>
 
-<div class="modal fade" id="consumirInsumoModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="consumirInsumoModal" tabindex="-1" aria-labelledby="consumirInsumoTitle" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <form id="consumirInsumoForm">
                 <div class="modal-header">
                     <div>
-                        <h5 class="modal-title">Registrar consumo</h5>
+                        <h5 class="modal-title" id="consumirInsumoTitle">Registrar consumo</h5>
                         <p class="text-muted small mb-0" id="consumirDescripcion"></p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>

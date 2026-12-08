@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Configuración de la cuenta - TastyApp</title>
+    <%- include('../partials/head.ejs') -%>
+</head>
+<body class="bg-light">
+<%- include('../partials/navbar.ejs') -%>
+<main id="contenido" class="container py-5">
+    <div class="mb-4">
+        <p class="text-primary fw-semibold mb-1">Mi cuenta</p>
+        <h1 class="fw-bold mb-1">Configuración</h1>
+        <p class="text-muted mb-0">Cambia la contraseña con la que accedes al sistema.</p>
+    </div>
+
+    <% if (debeCambiarPassword) { %>
+        <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
+            <i class="bi bi-exclamation-triangle-fill mt-1" aria-hidden="true"></i>
+            <div>
+                <strong>Tu contraseña sigue siendo tu CURP.</strong>
+                <div>Por seguridad, cámbiala ahora por una contraseña personal.</div>
+            </div>
+        </div>
+    <% } %>
+
+    <div id="mensajes" role="status" aria-live="polite" class="mb-3"></div>
+
+    <div class="row">
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white"><h2 class="h5 mb-0"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Cambiar contraseña</h2></div>
+                <div class="card-body">
+                    <form id="passwordForm">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="passwordActual">Contraseña actual</label>
+                            <input class="form-control" type="password" id="passwordActual" name="actual"
+                                   autocomplete="current-password" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="passwordNueva">Nueva contraseña</label>
+                            <input class="form-control" type="password" id="passwordNueva" name="nueva"
+                                   autocomplete="new-password" minlength="8" required>
+                            <div class="form-text">Mínimo 8 caracteres y distinta de tu CURP.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="passwordConfirmacion">Confirmar nueva contraseña</label>
+                            <input class="form-control" type="password" id="passwordConfirmacion" name="confirmacion"
+                                   autocomplete="new-password" minlength="8" required>
+                        </div>
+                        <button class="btn btn-primary w-100" type="submit">
+                            <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Guardar contraseña
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+<%- include('../partials/footer.ejs') -%>
+<script>
+const mensajes = document.getElementById('mensajes');
+const form = document.getElementById('passwordForm');
+
+const mostrarMensaje = (texto, tipo) => {
+    mensajes.innerHTML = '<div class="alert alert-' + tipo + ' mb-0" role="alert"></div>';
+    mensajes.firstChild.textContent = texto;
+};
+
+form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const boton = form.querySelector('button[type="submit"]');
+    boton.disabled = true;
+    try {
+        const response = await fetch('/configuracion/password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.fromEntries(new FormData(form)))
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.ok) {
+            form.reset();
+            mostrarMensaje(result.message || 'Contraseña actualizada correctamente.', 'success');
+        } else {
+            mostrarMensaje(result.error || 'No se pudo cambiar la contraseña.', 'danger');
+        }
+    } catch (error) {
+        mostrarMensaje('No se pudo conectar con el servidor.', 'danger');
+    } finally {
+        boton.disabled = false;
+    }
+});
+</script>
+</body>
+</html>

@@ -6,173 +6,177 @@
 </head>
 <body class="bg-light">
     <%- include('partials/navbar.ejs') -%>
-    <main class="container py-5">
+    <main id="contenido" class="container py-5">
         <div class="mb-4">
             <p class="text-primary fw-semibold mb-1">Panel principal</p>
             <h1 class="fw-bold">¿Qué deseas hacer?</h1>
             <p class="text-muted mb-0">Selecciona una sección para continuar.</p>
         </div>
-        <div class="row g-4">
-            <% if (role === 'administrativo') { %>
+        <% if (debeCambiarPassword) { %>
+            <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
+                <i class="bi bi-exclamation-triangle-fill mt-1" aria-hidden="true"></i>
+                <div>
+                    <strong>Tu contraseña sigue siendo tu CURP.</strong>
+                    <div>Por seguridad, cámbiala en <a href="/configuracion" class="alert-link">Configuración</a>.</div>
+                </div>
+            </div>
+        <% } %>
+        <% const secciones = role === 'administrativo'
+            ? ['Recepcion', 'Administrativo', 'Actividades', 'Mas']
+            : role === 'encargado'
+                ? ['Recepcion', 'Actividades', 'Mas']
+                : role === 'enfermeria'
+                    ? ['Actividades', 'Mas']
+                    : role === 'tutor'
+                        ? ['MiCredencial', 'Mas']
+                        : ['Mas']; %>
+        <% if (secciones.includes('Recepcion')) { %>
+        <section class="mb-5" aria-labelledby="grupoRecepcion">
+            <h2 class="h4 mb-3" id="grupoRecepcion"><i class="bi bi-door-open me-2" aria-hidden="true"></i>Recepción</h2>
+            <div class="row g-4">
+                <div class="col-md-6 col-xl-4">
+                    <a href="/ingresos" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-clipboard2-pulse fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Ingresos</h3><p class="text-muted mb-0">Checklist físico obligatorio antes del ingreso diario.</p></div>
+                    </a>
+                </div>
+                <% if (role === 'administrativo') { %>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/recepcion/egresos" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-box-arrow-right fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Egresos y credencial QR</h3><p class="text-muted mb-0">Verifica la identidad del tutor con QR o por teléfono y registra la salida.</p></div>
+                    </a>
+                </div>
+                <% } %>
+            </div>
+        </section>
+        <% } %>
+
+        <% if (secciones.includes('Administrativo')) { %>
+        <section class="mb-5" aria-labelledby="grupoAdministrativo">
+            <h2 class="h4 mb-3" id="grupoAdministrativo"><i class="bi bi-shield-check me-2" aria-hidden="true"></i>Administrativo</h2>
+            <div class="row g-4">
                 <div class="col-md-6 col-xl-4">
                     <a href="/admin/dashboard" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4"><i class="bi bi-people fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Usuarios</h3><p class="text-muted mb-0">Administra las cuentas y roles del sistema.</p></div>
+                        <div class="card-body p-4"><i class="bi bi-people fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Usuarios</h3><p class="text-muted mb-0">Administra cuentas, roles, filtra por tipo y busca por nombre.</p></div>
                     </a>
                 </div>
                 <div class="col-md-6 col-xl-4">
                     <a href="/admin/menores" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4"><i class="bi bi-person-vcard fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Menores</h3><p class="text-muted mb-0">Registra familias, menores y tutores.</p></div>
+                        <div class="card-body p-4"><i class="bi bi-person-vcard fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Menores</h3><p class="text-muted mb-0">Registra familias, menores y tutores.</p></div>
                     </a>
                 </div>
                 <div class="col-md-6 col-xl-4">
                     <a href="/admin/grupos" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4"><i class="bi bi-diagram-3 fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Grupos y edades</h3><p class="text-muted mb-0">Asigna encargados y mueve menores entre grupos.</p></div>
+                        <div class="card-body p-4"><i class="bi bi-diagram-3 fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Grupos y edades</h3><p class="text-muted mb-0">Asigna encargados y mueve menores entre grupos.</p></div>
                     </a>
                 </div>
                 <div class="col-md-6 col-xl-4">
-                    <a href="/ingresos" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4"><i class="bi bi-clipboard2-pulse fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Ingresos</h3><p class="text-muted mb-0">Checklist físico obligatorio antes del ingreso diario.</p></div>
+                    <a href="/admin/autorizaciones" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-check2-square fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Autorizaciones</h3><p class="text-muted mb-0">Consulta quién puede recoger y registra entregas.</p></div>
                     </a>
                 </div>
+            </div>
+        </section>
+        <% } %>
+
+        <% if (secciones.includes('Actividades')) { %>
+        <section class="mb-5" aria-labelledby="grupoActividades">
+            <h2 class="h4 mb-3" id="grupoActividades"><i class="bi bi-journal-text me-2" aria-hidden="true"></i>Actividades</h2>
+            <div class="row g-4">
+                <% if (role === 'administrativo') { %>
                 <div class="col-md-6 col-xl-4">
-                    <a href="/insumos" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <i class="bi bi-box-seam fs-1 text-primary"></i>
-                            <h3 class="h5 mt-3 text-dark">Insumos</h3>
-                            <p class="text-muted mb-0">Inventario personal y alertas de recursos bajos.</p>
-                            <% if (alertas?.insumosBajos > 0) { %>
-                                <span class="badge bg-warning text-dark mt-2"><%= alertas.insumosBajos %> con recursos bajos</span>
-                            <% } %>
-                        </div>
+                    <a href="/admin/actividades" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-journal-plus fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Asignar actividades</h3><p class="text-muted mb-0">Carga actividades diarias por grupo.</p></div>
                     </a>
                 </div>
-                <div class="col-md-6 col-xl-4">
-                    <a href="/medicamentos" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <i class="bi bi-capsule fs-1 text-primary"></i>
-                            <h3 class="h5 mt-3 text-dark">Medicamentos</h3>
-                            <p class="text-muted mb-0">Registro diario y devolución al tutor.</p>
-                            <% if (alertas?.medicamentosPendientes > 0) { %>
-                                <span class="badge bg-danger mt-2"><%= alertas.medicamentosPendientes %> pendientes del día anterior</span>
-                            <% } %>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-md-6 col-xl-4">
-                    <a href="/enfermeria/dashboard" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <i class="bi bi-heart-pulse fs-1 text-primary"></i>
-                            <h3 class="h5 mt-3 text-dark">Enfermería</h3>
-                            <p class="text-muted mb-0">Reportes de síntomas, somatometrías y pendientes del día.</p>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-md-6 col-xl-4">
-                    <a href="/comedor" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <i class="bi bi-egg-fried fs-1 text-primary"></i>
-                            <h3 class="h5 mt-3 text-dark">Comedor</h3>
-                            <p class="text-muted mb-0">Registro diario de alimentación y restricciones por edad.</p>
-                        </div>
-                    </a>
-                </div>
-            <% } else if (role === 'encargado') { %>
+                <% } %>
+                <% if (role === 'encargado') { %>
                 <div class="col-md-6 col-xl-4">
                     <a href="/encargado/grupo" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4"><i class="bi bi-people fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Mi grupo</h3><p class="text-muted mb-0">Consulta los menores del grupo que tienes asignado.</p></div>
+                        <div class="card-body p-4"><i class="bi bi-people fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Mi grupo</h3><p class="text-muted mb-0">Consulta los menores de tu grupo asignado.</p></div>
                     </a>
                 </div>
                 <div class="col-md-6 col-xl-4">
-                    <a href="/encargado/autorizaciones" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4"><i class="bi bi-check2-square fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Autorizaciones</h3><p class="text-muted mb-0">Valida la recolección de menores del día.</p></div>
+                    <a href="/encargado/actividades" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-journal-text fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Mis actividades</h3><p class="text-muted mb-0">Marca el resultado de las actividades asignadas.</p></div>
                     </a>
                 </div>
                 <div class="col-md-6 col-xl-4">
-                    <a href="/ingresos" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4"><i class="bi bi-clipboard2-pulse fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Ingresos</h3><p class="text-muted mb-0">Realiza el checklist físico de los menores de tu grupo.</p></div>
+                    <a href="/encargado/bitacora" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-journal-bookmark fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Bitácora</h3><p class="text-muted mb-0">Registra accidentes y cierra la jornada.</p></div>
                     </a>
                 </div>
-                <div class="col-md-6 col-xl-4">
-                    <a href="/insumos" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <i class="bi bi-box-seam fs-1 text-primary"></i>
-                            <h3 class="h5 mt-3 text-dark">Insumos</h3>
-                            <p class="text-muted mb-0">Revisa y actualiza los recursos de tu grupo.</p>
-                            <% if (alertas?.insumosBajos > 0) { %>
-                                <span class="badge bg-warning text-dark mt-2"><%= alertas.insumosBajos %> con recursos bajos</span>
-                            <% } %>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-md-6 col-xl-4">
-                    <a href="/medicamentos" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <i class="bi bi-capsule fs-1 text-primary"></i>
-                            <h3 class="h5 mt-3 text-dark">Medicamentos</h3>
-                            <p class="text-muted mb-0">Registra medicamentos diarios y su devolución.</p>
-                            <% if (alertas?.medicamentosPendientes > 0) { %>
-                                <span class="badge bg-danger mt-2"><%= alertas.medicamentosPendientes %> pendientes del día anterior</span>
-                            <% } %>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-md-6 col-xl-4">
-                    <a href="/comedor" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <i class="bi bi-egg-fried fs-1 text-primary"></i>
-                            <h3 class="h5 mt-3 text-dark">Comedor</h3>
-                            <p class="text-muted mb-0">Registra si los menores de tu grupo comieron y consulta sus restricciones.</p>
-                        </div>
-                    </a>
-                </div>
-            <% } else if (role === 'enfermeria') { %>
-                <div class="col-md-6 col-xl-4">
-                    <a href="/medicamentos" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <i class="bi bi-heart-pulse fs-1 text-primary"></i>
-                            <h3 class="h5 mt-3 text-dark">Medicamentos</h3>
-                            <p class="text-muted mb-0">Control diario de dosis, devolución al tutor y pendientes anteriores.</p>
-                            <% if (alertas?.medicamentosPendientes > 0) { %>
-                                <span class="badge bg-danger mt-2"><%= alertas.medicamentosPendientes %> pendientes del día anterior</span>
-                            <% } %>
-                        </div>
-                    </a>
-                </div>
+                <% } %>
+                <% if (role === 'administrativo' || role === 'enfermeria') { %>
                 <div class="col-md-6 col-xl-4">
                     <a href="/enfermeria/dashboard" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <i class="bi bi-heart-pulse fs-1 text-primary"></i>
-                            <h3 class="h5 mt-3 text-dark">Dashboard</h3>
-                            <p class="text-muted mb-0">Reportes pendientes, menores atendidos y somatometrías por vencer.</p>
-                        </div>
+                        <div class="card-body p-4"><i class="bi bi-heart-pulse fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Enfermería</h3><p class="text-muted mb-0">Reportes de síntomas y pendientes del día.</p></div>
                     </a>
                 </div>
                 <div class="col-md-6 col-xl-4">
                     <a href="/enfermeria/reportes" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <i class="bi bi-clipboard2-pulse fs-1 text-primary"></i>
-                            <h3 class="h5 mt-3 text-dark">Reportes de síntomas</h3>
-                            <p class="text-muted mb-0">Atiende y cierra los reportes enviados por los encargados.</p>
-                        </div>
+                        <div class="card-body p-4"><i class="bi bi-clipboard2-pulse fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Reportes</h3><p class="text-muted mb-0">Atiende y cierra los reportes enviados.</p></div>
                     </a>
                 </div>
                 <div class="col-md-6 col-xl-4">
                     <a href="/enfermeria/somatometrias" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <i class="bi bi-activity fs-1 text-primary"></i>
-                            <h3 class="h5 mt-3 text-dark">Somatometrías</h3>
-                            <p class="text-muted mb-0">Peso, estatura y días transcurridos desde la última revisión.</p>
+                        <div class="card-body p-4"><i class="bi bi-activity fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Somatometrías</h3><p class="text-muted mb-0">Peso, estatura y revisiones por vencer.</p></div>
+                    </a>
+                </div>
+                <% } %>
+            </div>
+        </section>
+        <% } %>
+
+        <% if (secciones.includes('MiCredencial')) { %>
+        <section class="mb-5" aria-labelledby="grupoMiCredencial">
+            <h2 class="h4 mb-3" id="grupoMiCredencial"><i class="bi bi-person-badge me-2" aria-hidden="true"></i>Mi credencial</h2>
+            <div class="row g-4">
+                <div class="col-md-6 col-xl-4">
+                    <a href="/tutor/dashboard" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-person-badge fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Mis menores y credencial</h3><p class="text-muted mb-0">Gestiona autorizaciones y muestra tu identificación tasty.</p></div>
+                    </a>
+                </div>
+            </div>
+        </section>
+        <% } %>
+
+        <% if (secciones.includes('Mas')) { %>
+        <section class="mb-5" aria-labelledby="grupoMas">
+            <h2 class="h4 mb-3" id="grupoMas"><i class="bi bi-three-dots me-2" aria-hidden="true"></i>Más</h2>
+            <div class="row g-4">
+                <% if (role === 'administrativo' || role === 'encargado') { %>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/comedor" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-egg-fried fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Comedor</h3><p class="text-muted mb-0">Registro diario de alimentación y restricciones.</p>
+                        <% if (alertas?.insumosBajos > 0) { %><span class="badge bg-warning text-dark mt-2"><%= alertas.insumosBajos %> con recursos bajos</span><% } %>
                         </div>
                     </a>
                 </div>
-            <% } else if (role === 'tutor') { %>
                 <div class="col-md-6 col-xl-4">
-                    <a href="/tutor/dashboard" class="card h-100 text-decoration-none shadow-sm border-0">
-                        <div class="card-body p-4"><i class="bi bi-person-check fs-1 text-primary"></i><h3 class="h5 mt-3 text-dark">Mis menores</h3><p class="text-muted mb-0">Gestiona autorizaciones y consulta tu estado de recolección.</p></div>
+                    <a href="/insumos" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-box-seam fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Insumos</h3><p class="text-muted mb-0">Inventario personal y alertas de recursos bajos.</p></div>
                     </a>
                 </div>
-            <% } %>
-        </div>
+                <% } %>
+                <% if (role === 'administrativo' || role === 'encargado' || role === 'enfermeria') { %>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/medicamentos" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-capsule fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Medicamentos</h3><p class="text-muted mb-0">Control diario de dosis y devolución al tutor.</p>
+                        <% if (alertas?.medicamentosPendientes > 0) { %><span class="badge bg-danger mt-2"><%= alertas.medicamentosPendientes %> pendientes</span><% } %>
+                        </div>
+                    </a>
+                </div>
+                <% } %>
+                <div class="col-md-6 col-xl-4">
+                    <a href="/configuracion" class="card h-100 text-decoration-none shadow-sm border-0">
+                        <div class="card-body p-4"><i class="bi bi-gear fs-1 text-primary" aria-hidden="true"></i><h3 class="h5 mt-3 text-dark">Configuración</h3><p class="text-muted mb-0">Cambia tu contraseña y revisa tu cuenta.</p>
+                        <% if (debeCambiarPassword) { %><span class="badge bg-warning text-dark mt-2">Cambia tu contraseña</span><% } %>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </section>
+        <% } %>
     </main>
     <%- include('partials/footer.ejs') -%>
 </body>

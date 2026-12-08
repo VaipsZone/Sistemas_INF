@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Egresos - Recepción - TastyApp</title>
+    <%- include('../partials/head.ejs') -%>
+</head>
+<body class="bg-light">
+    <%- include('../partials/navbar.ejs') -%>
+    <main id="contenido" class="container py-5">
+        <div class="mb-4">
+            <p class="text-primary fw-semibold mb-1">Recepción</p>
+            <h1 class="fw-bold">Egresos</h1>
+            <p class="text-muted mb-0">Verifica la identidad de quien recoge al menor y registra la salida. Fecha: <%= fecha %> · corte de entregas: <%= horaLimite %>.</p>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <section class="card border-0 shadow-sm h-100" aria-labelledby="lectorTitulo">
+                    <div class="card-body p-4">
+                        <h2 class="h5" id="lectorTitulo"><i class="bi bi-qr-code-scan me-2" aria-hidden="true"></i>Credencial digital</h2>
+                        <p class="text-muted small">Lee el QR de la credencial del tutor o pega aquí el contenido leído.</p>
+                        <button type="button" class="btn btn-primary" id="abrirLector">
+                            <i class="bi bi-upc-scan me-1" aria-hidden="true"></i>Abrir lector QR
+                        </button>
+                        <div id="resultadoQR" class="mt-3" role="status" aria-live="polite" aria-atomic="true"></div>
+                    </div>
+                </section>
+            </div>
+            <div class="col-lg-6">
+                <section class="card border-0 shadow-sm h-100" aria-labelledby="manualTitulo">
+                    <div class="card-body p-4">
+                        <h2 class="h5" id="manualTitulo"><i class="bi bi-search me-2" aria-hidden="true"></i>Verificación manual</h2>
+                        <p class="text-muted small">Si el tutor no presenta su credencial digital, captura su CURP y verifica por teléfono.</p>
+                        <form id="formManual" novalidate>
+                            <label class="form-label" for="curpManual">CURP del tutor</label>
+                            <input class="form-control" id="curpManual" name="valor" list="curpsTutores"
+                                   minlength="18" maxlength="100" autocomplete="off" required>
+                            <datalist id="curpsTutores">
+                                <% tutores.forEach((tutor) => { %>
+                                    <option value="<%= tutor.curp %>"><%= tutor.nombre %></option>
+                                <% }); %>
+                            </datalist>
+                            <div class="invalid-feedback">Captura una CURP válida o pega el token de la credencial.</div>
+                            <label class="form-label mt-3" for="codigoManual">Código de verificación</label>
+                            <input class="form-control text-uppercase" id="codigoManual" name="codigo" maxlength="4" minlength="4" placeholder="4 caracteres" autocomplete="off">
+                            <div class="form-text">Solo para la vía manual: pídelo al tutor, aparece en su credencial digital.</div>
+                            <button class="btn btn-outline-primary mt-3" type="submit">Verificar identidad</button>
+                        </form>
+                        <div id="resultadoManual" class="mt-3" role="status" aria-live="polite" aria-atomic="true"></div>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <section class="card border-0 shadow-sm mt-4" aria-labelledby="salidaTitulo">
+            <div class="card-body p-4">
+                <h2 class="h5" id="salidaTitulo"><i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Registrar salida</h2>
+                <form id="formEntrega" novalidate>
+                    <input type="hidden" id="entregaTutor" name="tutor_id">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="entregaMenor">Menor</label>
+                            <select class="form-select" id="entregaMenor" name="menor_id" required>
+                                <option value="">Primero verifica la identidad</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="entregaMotivo">Motivo (opcional)</label>
+                            <input class="form-control" id="entregaMotivo" name="motivo" maxlength="255">
+                        </div>
+                    </div>
+                    <button class="btn btn-success mt-3" type="submit" id="botonEntrega" disabled>
+                        <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Registrar entrega
+                    </button>
+                    <div id="resultadoEntrega" class="mt-3" role="status" aria-live="polite" aria-atomic="true"></div>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <dialog id="lectorDialog" aria-labelledby="lectorDialogTitulo">
+        <form method="dialog" class="w-auto">
+            <div class="p-3" style="min-width:min(90vw, 420px)">
+                <h2 class="h5" id="lectorDialogTitulo">Lector de credencial QR</h2>
+                <p class="text-muted small">El lector captura la URL impresa en el QR. Pégala y confirma para validarla.</p>
+                <label class="form-label" for="qrValor">Contenido del QR</label>
+                <input class="form-control" id="qrValor" name="qrValor" placeholder="http://.../api/validacion/..." autocomplete="off" required>
+                <div class="d-flex justify-content-end gap-2 mt-3">
+                    <button type="button" class="btn btn-secondary" id="cancelarLector">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="leerQR">Validar credencial</button>
+                </div>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="resumenDialog" aria-labelledby="resumenTitulo" style="width:min(92vw, 760px)">
+        <div class="p-3">
+            <h2 class="h5" id="resumenTitulo">Resumen del menor</h2>
+            <p class="text-muted small mb-3" id="resumenSubtitulo"></p>
+            <div id="resumenContenido" role="status" aria-live="polite" aria-atomic="true">Cargando…</div>
+            <div id="alertaPendientes" class="mt-3" hidden></div>
+            <div class="border rounded p-3 mt-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="aceptoPendientes">
+                    <label class="form-check-label small" for="aceptoPendientes">Confirmo que se me informó de los medicamentos pendientes de devolución.</label>
+                </div>
+                <div class="form-check mt-2">
+                    <input class="form-check-input" type="checkbox" id="esTercero">
+                    <label class="form-check-label small" for="esTercero">La entrega es a una tercera persona autorizada por el tutor.</label>
+                </div>
+                <div id="datosTercero" class="row g-2 mt-2" hidden>
+                    <div class="col-md-5"><label class="form-label small" for="terceroNombre">Nombre</label><input class="form-control form-control-sm" id="terceroNombre" maxlength="150" autocomplete="name"></div>
+                    <div class="col-md-4"><label class="form-label small" for="terceroDocumento">Documento</label><input class="form-control form-control-sm" id="terceroDocumento" maxlength="50"></div>
+                    <div class="col-md-3"><label class="form-label small" for="terceroParentesco">Parentesco</label><input class="form-control form-control-sm" id="terceroParentesco" maxlength="50"></div>
+                </div>
+            </div>
+            <div class="d-flex justify-content-end gap-2 mt-3">
+                <button type="button" class="btn btn-secondary" id="cancelarResumen" autofocus>Cancelar</button>
+                <button type="button" class="btn btn-success" id="confirmarEntrega" disabled>Confirmar salida</button>
+            </div>
+        </div>
+    </dialog>
+
+    <%- include('../partials/footer.ejs') -%>
+    <script>
+        const dialogo = document.getElementById('lectorDialog');
+        const entradaQR = document.getElementById('qrValor');
+        const resultadoQR = document.getElementById('resultadoQR');
+        const resultadoManual = document.getElementById('resultadoManual');
+        const resultadoEntrega = document.getElementById('resultadoEntrega');
+        const seleccionMenor = document.getElementById('entregaMenor');
+        const campoCurp = document.getElementById('curpManual');
+        const tutorHidden = document.getElementById('entregaTutor');
+        const botonEntrega = document.getElementById('botonEntrega');
+        let tutorVerificado = null;
+        let credencialDigitalActual = false;
+        const horaServidor = '<%= horaServidor %>';
+        const esTardioAhora = horaServidor >= '16:00';
+        const campoMotivo = document.getElementById('entregaMotivo');
+        if (esTardioAhora) {
+            campoMotivo.required = true;
+            campoMotivo.setAttribute('aria-describedby', 'motivoTardioHelp');
+            campoMotivo.insertAdjacentHTML('afterend', '<div class="form-text text-danger" id="motivoTardioHelp">Después de las 16:00 el motivo es obligatorio.</div>');
+        }
+
+        document.getElementById('abrirLector').addEventListener('click', () => {
+            dialogo.showModal();
+            entradaQR.value = '';
+            entradaQR.focus();
+        });
+        document.getElementById('cancelarLector').addEventListener('click', () => dialogo.close());
+        document.getElementById('leerQR').addEventListener('click', async () => {
+            const valor = entradaQR.value.trim();
+            if (!valor) {
+                entradaQR.focus();
+                resultadoQR.textContent = 'Pega el contenido del QR para validarlo.';
+                return;
+            }
+            dialogo.close();
+            await verificar({ valor }, resultadoQR, true);
+        });
+
+        document.getElementById('formManual').addEventListener('submit', async (evento) => {
+            evento.preventDefault();
+            const form = evento.target;
+            if (!form.checkValidity()) {
+                form.classList.add('was-validated');
+                campoCurp.focus();
+                return;
+            }
+            form.classList.remove('was-validated');
+            await verificar({ valor: campoCurp.value.trim() }, resultadoManual, false);
+        });
+
+        async function verificar(cuerpo, destino, porQR) {
+            const codigoManual = document.getElementById('codigoManual').value.trim().toUpperCase();
+            document.getElementById('codigoManual').setAttribute('aria-invalid', porQR || /^[A-Za-z0-9]{4}$/.test(codigoManual) ? 'false' : 'true');
+            if (!porQR && !/^[A-Za-z0-9]{4}$/.test(codigoManual)) {
+                destino.innerHTML = '<div class="alert alert-warning mb-0">Captura el código de verificación de 4 caracteres de la credencial del tutor.</div>';
+                document.getElementById('codigoManual').focus();
+                return;
+            }
+            destino.innerHTML = '<span class="text-muted">Verificando…</span>';
+            tutorVerificado = null;
+            credencialDigitalActual = false;
+            tutorHidden.value = '';
+            seleccionMenor.innerHTML = '<option value="">Primero verifica la identidad</option>';
+            botonEntrega.disabled = true;
+            try {
+                const respuesta = await fetch('/recepcion/egresos/verificar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...cuerpo, codigo: codigoManual })
+                });
+                const datos = await respuesta.json();
+                if (!respuesta.ok) {
+                    destino.innerHTML = `<div class="alert alert-danger mb-0">${datos.error || 'No se pudo verificar'}</div>`;
+                    return;
+                }
+                tutorVerificado = datos.tutor;
+                credencialDigitalActual = porQR || Boolean(datos.credencialDigital);
+                tutorHidden.value = datos.tutor.id;
+                const opciones = datos.menores.map((menor) =>
+                    `<option value="${menor.id}">${menor.nombre}${menor.autorizado ? '' : ' (recolección negada)'}</option>`
+                ).join('');
+                seleccionMenor.innerHTML = `<option value="">Selecciona al menor</option>${opciones}`;
+                botonEntrega.disabled = false;
+                destino.innerHTML = `
+                    <div class="alert ${datos.autorizado ? 'alert-success' : 'alert-warning'} mb-0">
+                        <strong>${datos.tutor.nombre}</strong> · CURP ${datos.tutor.curp}<br>
+                        ${datos.mensaje}<br>
+                        ${datos.instruccion ? `<span class="fw-semibold">${datos.instruccion}</span>` : ''}
+                    </div>`;
+                seleccionMenor.focus();
+            } catch (error) {
+                destino.innerHTML = '<div class="alert alert-danger mb-0">No se pudo conectar con el servidor.</div>';
+            }
+        }
+
+        let resumenListo = null;
+        const dialogoResumen = document.getElementById('resumenDialog');
+        const resumenContenido = document.getElementById('resumenContenido');
+        const resumenSubtitulo = document.getElementById('resumenSubtitulo');
+        const confirmarEntrega = document.getElementById('confirmarEntrega');
+        const alertaPendientes = document.getElementById('alertaPendientes');
+        const aceptoPendientes = document.getElementById('aceptoPendientes');
+        const esTercero = document.getElementById('esTercero');
+        const datosTercero = document.getElementById('datosTercero');
+
+        const actualizarBotonConfirmar = () => {
+            if (!resumenListo) { confirmarEntrega.disabled = true; return; }
+            const pendientesOk = !resumenListo.tienePendientes || aceptoPendientes.checked;
+            const terceroOk = !esTercero.checked
+                || (document.getElementById('terceroNombre').value.trim().length >= 3
+                    && document.getElementById('terceroDocumento').value.trim().length >= 4);
+            const motivoOk = !esTardioAhora || campoMotivo.value.trim().length > 0;
+            confirmarEntrega.disabled = !resumenListo.tieneIngreso || !pendientesOk || !terceroOk || !motivoOk;
+        };
+        [aceptoPendientes, esTercero, campoMotivo].forEach((control) =>
+            control.addEventListener('input', actualizarBotonConfirmar));
+        ['terceroNombre', 'terceroDocumento'].forEach((id) =>
+            document.getElementById(id).addEventListener('input', actualizarBotonConfirmar));
+        esTercero.addEventListener('change', () => { datosTercero.hidden = !esTercero.checked; actualizarBotonConfirmar(); });
+
+        const escapar = (valor) => String(valor ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const nota = (valor) => valor ? `<span class="text-muted"> — ${escapar(valor)}</span>` : '';
+        const lista = (titulo, items, crearFila, vacio) => {
+            if (!items || !items.length) return `<h3 class="h6 mt-3">${titulo}</h3><p class="text-muted small mb-0">${vacio}</p>`;
+            return `<h3 class="h6 mt-3">${titulo}</h3><ul class="list-unstyled small mb-0">${items.map(crearFila).join('')}</ul>`;
+        };
+
+        document.getElementById('formEntrega').addEventListener('submit', async (evento) => {
+            evento.preventDefault();
+            const menorId = Number(seleccionMenor.value);
+            if (!tutorVerificado || !menorId) {
+                resultadoEntrega.innerHTML = '<div class="alert alert-warning mb-0">Verifica la identidad y selecciona un menor.</div>';
+                seleccionMenor.focus();
+                return;
+            }
+            botonEntrega.disabled = true;
+            confirmarEntrega.disabled = true;
+            resumenListo = null;
+            resumenSubtitulo.textContent = seleccionMenor.options[seleccionMenor.selectedIndex].text;
+            resumenContenido.innerHTML = '<span class="text-muted">Cargando resumen…</span>';
+            dialogoResumen.showModal();
+            try {
+                const respuesta = await fetch(`/recepcion/egresos/resumen?menor_id=${menorId}`);
+                const datos = await respuesta.json();
+                if (!respuesta.ok) {
+                    resumenContenido.innerHTML = `<div class="alert alert-danger mb-0">${escapar(datos.error || 'No se pudo cargar el resumen')}</div>`;
+                    return;
+                }
+                resumenListo = datos;
+                const r = datos.resumen || {};
+                const ingreso = datos.ingreso;
+                resumenContenido.innerHTML = `
+                    <div class="alert ${datos.tieneIngreso ? 'alert-info' : 'alert-warning'} py-2 small">
+                        <strong>Ingreso de hoy:</strong> ${datos.tieneIngreso ? 'registrado' : 'NO registrado'}${ingreso ? ` · Estado físico: ${escapar(ingreso.estado_fisico)}${nota(ingreso.observaciones)}` : ''}
+                    </div>
+                    ${lista('Actividades del día', datos.actividades, (a) => `<li><strong>${escapar(a.titulo)}</strong> · ${escapar(a.estado || 'sin resultado')}${nota(a.nota)}</li>`, 'Sin actividades asignadas hoy.')}
+                    ${lista('Incidencias en actividades', datos.incidencias, (i) => `<li>${escapar(i.tipo)} en ${escapar(i.actividad)}${nota(i.nota)}</li>`, 'Sin incidencias.')}
+                    ${lista('Comida', r.comidas, (c) => `<li>${c.comio ? 'Comió' : 'No comió'}${nota(c.observacion)}</li>`, 'Sin registro de comida.')}
+                    ${lista('Accidentes / bitácora', datos.accidentes, (a) => `<li>${escapar(a.tipo_actividad || a.tipo)}${nota(a.descripcion)}${nota(a.accion_tomada)}</li>`, 'Sin accidentes registrados.')}
+                    ${lista('Medicamentos', r.medicamentos, (m) => `<li>${escapar(m.medicamento)} · ${escapar(m.dosis)}${m.devuelto ? ' (devuelto)' : ''}</li>`, 'Sin medicamentos registrados.')}
+                    ${lista('Atenciones de salud', r.atenciones, (a) => `<li>${escapar(a.sintomasTexto)}${nota(a.descripcion)}${nota(a.nota)}</li>`, 'Sin atenciones.')}
+                    ${lista('Incidentes de salud', r.incidentes, (i) => `<li>${escapar(i.tipoEvento || 'Incidente')}${nota(i.descripcion)}</li>`, 'Sin incidentes.')}
+                    ${lista('Problemas de conducta', r.conductas, (c) => `<li>${escapar(c.descripcion)}${c.hora ? ` (${escapar(c.hora)})` : ''}</li>`, 'Sin reportes de conducta.')}
+                `;
+                alertaPendientes.hidden = !datos.tienePendientes;
+                if (datos.tienePendientes) {
+                    alertaPendientes.innerHTML = `<div class="alert alert-warning py-2 small mb-0"><strong>Medicamentos pendientes de devolución:</strong> ${datos.medicamentosPendientes.map((m) => `${escapar(m.medicamento)} (${escapar(m.fecha)})`).join(', ')}. Marca la confirmación para continuar.</div>`;
+                }
+                aceptoPendientes.checked = false;
+                esTercero.checked = false;
+                datosTercero.hidden = true;
+                actualizarBotonConfirmar();
+                if (!datos.tieneIngreso) {
+                    resumenContenido.insertAdjacentHTML('beforeend', '<p class="text-danger small mt-3 mb-0">No se puede registrar la salida: el menor no tiene ingreso registrado hoy.</p>');
+                }
+                (confirmarEntrega.disabled ? document.getElementById('cancelarResumen') : confirmarEntrega).focus();
+            } catch (error) {
+                resumenContenido.innerHTML = '<div class="alert alert-danger mb-0">No se pudo conectar con el servidor.</div>';
+            } finally {
+                botonEntrega.disabled = false;
+            }
+        });
+
+        document.getElementById('cancelarResumen').addEventListener('click', () => dialogoResumen.close());
+
+        confirmarEntrega.addEventListener('click', async () => {
+            const menorId = Number(seleccionMenor.value);
+            if (!resumenListo || !resumenListo.tieneIngreso || !tutorVerificado || !menorId) return;
+            confirmarEntrega.disabled = true;
+            try {
+                const respuesta = await fetch('/recepcion/egresos/entrega', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        menor_id: menorId,
+                        tutor_id: tutorVerificado.id,
+                        motivo: campoMotivo.value,
+                        credencial_digital: credencialDigitalActual,
+                        codigo: document.getElementById('codigoManual').value.trim().toUpperCase(),
+                        pendientes_aceptados: aceptoPendientes.checked,
+                        es_tercero: esTercero.checked,
+                        tercero_nombre: esTercero.checked ? document.getElementById('terceroNombre').value.trim() : null,
+                        tercero_documento: esTercero.checked ? document.getElementById('terceroDocumento').value.trim() : null,
+                        tercero_parentesco: esTercero.checked ? document.getElementById('terceroParentesco').value.trim() : null
+                    })
+                });
+                const datos = await respuesta.json();
+                dialogoResumen.close();
+                resultadoEntrega.innerHTML = `<div class="alert ${respuesta.ok ? (datos.tardia ? 'alert-warning' : 'alert-success') : 'alert-danger'} mb-0">${escapar(datos.mensaje || datos.error || 'No se pudo registrar la salida')}</div>`;
+            } catch (error) {
+                resultadoEntrega.innerHTML = '<div class="alert alert-danger mb-0">No se pudo conectar con el servidor.</div>';
+            } finally {
+                confirmarEntrega.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

@@ -36,7 +36,7 @@ try {
     console.log("Aplicando database/init_db.sql...");
     const sql = await readFile(join(__dirname, "init_db.sql"), "utf8");
     await connection.query(sql);
-    console.log("Esquema canónico aplicado (versión 4).");
+    console.log("Esquema canónico aplicado (versión 9).");
 } finally {
     await connection.end();
 }

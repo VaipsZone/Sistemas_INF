@@ -6,18 +6,80 @@
     <style>
         .tutor-dashboard .card { background: #fff; }
         .status-indicator { min-width: 155px; }
+        .tutor-dashboard .avatar-menor { border: 2px solid #dee2e6; }
     </style>
 </head>
 <body class="bg-light">
 <%- include('../partials/navbar.ejs') -%>
-<main class="container py-5 tutor-dashboard">
+<main id="contenido" class="container py-5 tutor-dashboard">
     <div class="mb-4">
         <p class="text-primary fw-semibold mb-1">Panel de tutores</p>
         <h1 class="fw-bold">Mis menores</h1>
-        <p class="text-muted">Gestiona quién puede recogerlos hoy, <%= fecha %>.</p>
+        <p class="text-muted">Estado de recolección de hoy, <%= fecha %>.</p>
     </div>
+
+    <div class="alert alert-info d-flex align-items-start gap-2">
+        <i class="bi bi-info-circle mt-1" aria-hidden="true"></i>
+        <span>Todos los tutores relacionados están autorizados a recoger por defecto. Si eres el tutor principal, puedes negar o restablecer la recolección de un tutor.</span>
+    </div>
+
+    <% if (typeof credencial !== 'undefined' && credencial) { %>
+    <section class="card border-0 shadow-sm mb-4" aria-labelledby="credencialTitulo">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h2 class="h5 mb-0" id="credencialTitulo"><i class="bi bi-person-badge me-2" aria-hidden="true"></i>Mi identificación tasty.</h2>
+            <span class="badge <%= credencial.autorizado ? 'bg-success' : 'bg-danger' %>">
+                <%= credencial.autorizado ? 'Autorizado para recoger hoy' : 'Con recolección negada hoy' %>
+            </span>
+        </div>
+        <div class="card-body p-4">
+            <div class="row g-4 align-items-center">
+                <div class="col-12 col-md-2 text-center">
+                    <% if (credencial.foto) { %>
+                        <img src="<%= credencial.foto %>" class="rounded-circle img-fluid" style="width:120px;height:120px;object-fit:cover" alt="Foto de <%= credencial.nombre %>">
+                    <% } else { %>
+                        <svg width="120" height="120" viewBox="0 0 120 120" class="rounded-circle bg-light border" role="img" aria-label="Retrato no disponible de <%= credencial.nombre %>">
+                            <circle cx="60" cy="60" r="60" fill="#e9eef2"/>
+                            <circle cx="60" cy="45" r="20" fill="#9bb0bd"/>
+                            <path d="M20 110c4-25 20-38 40-38s36 13 40 38" fill="#9bb0bd"/>
+                        </svg>
+                    <% } %>
+                </div>
+                <div class="col-12 col-md-6">
+                    <h3 class="h4 fw-bold mb-1"><%= credencial.nombre %></h3>
+                    <p class="text-muted small mb-3">Padre o tutor registrado en TastyApp</p>
+                    <dl class="row mb-0 small">
+                        <dt class="col-sm-4">CURP</dt><dd class="col-sm-8"><%= credencial.curp %></dd>
+                        <dt class="col-sm-4">Correo</dt><dd class="col-sm-8"><%= credencial.correo %></dd>
+                        <dt class="col-sm-4">Teléfono</dt><dd class="col-sm-8"><%= credencial.telefono %></dd>
+                        <dt class="col-sm-4">Vigencia</dt><dd class="col-sm-8">Hoy, <%= credencial.fecha %></dd>
+                    </dl>
+                    <p class="small fw-semibold mt-3 mb-1">Menores a tu cargo</p>
+                    <% if (credencial.menores.length) { %>
+                        <ul class="list-unstyled mb-0 small">
+                            <% credencial.menores.forEach((menor) => { %>
+                                <li><i class="bi bi-person me-1" aria-hidden="true"></i><%= menor.nombre %> <span class="text-muted">(<%= menor.parentesco || 'Tutor' %>)</span></li>
+                            <% }); %>
+                        </ul>
+                    <% } else { %>
+                        <p class="text-muted small mb-0">Sin menores activos vinculados.</p>
+                    <% } %>
+                </div>
+                <div class="col-12 col-md-4 text-center">
+                    <div class="d-inline-block bg-white p-2 border rounded" aria-label="Código QR de tu credencial digital">
+                        <%- credencial.qrSvg %>
+                    </div>
+                    <p class="text-muted small mt-2 mb-0">Muestra este código QR al administrativo en recepción al recoger a un menor.</p>
+                    <p class="small mt-2 mb-0"><strong>Código de verificación:</strong> <span class="fs-5 fw-bold text-primary"><%= credencial.codigo %></span></p>
+                    <p class="text-muted small mb-0">Si no llevas la credencial digital, dicta este código al recepcionista junto con tu CURP.</p>
+                    <p class="visually-hidden" role="status">Estado de autorización: <%= credencial.autorizado ? 'autorizado' : 'negado' %> para el día <%= credencial.fecha %>.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+    <% } %>
+
     <% if (!menores.length) { %>
-        <div class="alert alert-info">No tienes menores activos asignados a tu cuenta.</div>
+        <div class="alert alert-info" role="status">No tienes menores activos asignados a tu cuenta.</div>
     <% } %>
     <div class="row g-4">
         <% menores.forEach((menor) => { %>
@@ -25,29 +87,49 @@
                 <div class="card border-0 shadow-sm h-100">
                     <div class="card-body p-4">
                         <div class="d-flex justify-content-between align-items-start gap-3">
-                            <div><h2 class="h5 mb-1"><%= menor.nombre %></h2><p class="text-muted mb-3">Personas relacionadas autorizables</p></div>
-                            <% if (Number(menor.puede_recoger_hoy) === 1) { %>
+                            <div class="d-flex align-items-center gap-3">
+                                <%- include('../partials/avatarMenor', { menor, tamano: 56 }) -%>
+                                <div>
+                                    <h2 class="h5 mb-1"><%= menor.nombre %></h2>
+                                    <p class="text-muted mb-0 small">Personas relacionadas con el menor</p>
+                                </div>
+                            </div>
+                            <% if (menor.puede_recoger_hoy) { %>
                                 <span class="badge bg-success text-white status-indicator">Puedes recoger hoy</span>
                             <% } else { %>
-                                <span class="badge bg-secondary text-white status-indicator">No autorizado hoy</span>
+                                <span class="badge bg-secondary text-white status-indicator">Recolección negada hoy</span>
                             <% } %>
                         </div>
-                        <% if (Number(menor.es_principal) === 1) { %>
-                            <form class="authorization-form">
-                                <input type="hidden" name="menor_id" value="<%= menor.id %>">
-                                <label class="form-label fw-semibold">¿Quién recogerá hoy?</label>
-                                <div class="input-group">
-                                    <select class="form-select" name="tutor_id" required>
-                                        <option value="">Seleccionar tutor</option>
-                                        <% menor.tutores.forEach((tutor) => { %>
-                                            <option value="<%= tutor.id %>"><%= tutor.nombre %></option>
-                                        <% }); %>
-                                    </select>
-                                    <button class="btn btn-primary">Guardar</button>
-                                </div>
-                            </form>
-                        <% } else { %>
-                            <p class="small text-muted mb-0">El tutor principal gestiona la autorización de recolección.</p>
+
+                        <hr>
+
+                        <h3 class="h6">Tutores</h3>
+                        <ul class="list-unstyled mb-0">
+                            <% menor.tutores.forEach((tutor) => { %>
+                                <li class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                    <span class="fw-semibold"><%= tutor.nombre %><% if (tutor.id === tutorId) { %> (tú)<% } %></span>
+                                    <% if (tutor.es_principal) { %><span class="badge bg-info text-dark">Principal</span><% } %>
+                                    <% if (tutor.denegada) { %>
+                                        <span class="badge bg-danger">Negada hoy</span>
+                                        <% if (puedeGestionar && menor.es_principal) { %>
+                                            <button type="button" class="btn btn-sm btn-outline-success js-recolectar-accion"
+                                                    data-accion="restablecer" data-menor="<%= menor.id %>" data-tutor="<%= tutor.id %>"
+                                                    aria-label="Restablecer la recolección de <%= tutor.nombre %>">Restablecer</button>
+                                        <% } %>
+                                    <% } else { %>
+                                        <span class="badge bg-success">Autorizado</span>
+                                        <% if (puedeGestionar && menor.es_principal) { %>
+                                            <button type="button" class="btn btn-sm btn-outline-danger js-recolectar-accion"
+                                                    data-accion="denegar" data-menor="<%= menor.id %>" data-tutor="<%= tutor.id %>"
+                                                    aria-label="Negar la recolección de <%= tutor.nombre %>">Negar</button>
+                                        <% } %>
+                                    <% } %>
+                                </li>
+                            <% }); %>
+                        </ul>
+
+                        <% if (!menor.es_principal) { %>
+                            <p class="small text-muted mb-0 mt-2">Solo el tutor principal puede negar o restablecer la recolección.</p>
                         <% } %>
                     </div>
                 </div>
@@ -57,17 +139,42 @@
 </main>
 <%- include('../partials/footer.ejs') -%>
 <script>
-document.querySelectorAll('.authorization-form').forEach((form) => form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const response = await fetch('/tutor/autorizaciones', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(Object.fromEntries(new FormData(form)))
+document.querySelectorAll('.js-recolectar-accion').forEach((boton) => {
+    boton.addEventListener('click', async () => {
+        let motivo = null;
+        if (boton.dataset.accion === 'denegar') {
+            const entrada = await Swal.fire({
+                title: 'Negar la recolección',
+                input: 'text',
+                inputLabel: 'Motivo (opcional)',
+                inputAttributes: { maxlength: 255 },
+                showCancelButton: true,
+                confirmButtonText: 'Negar',
+                cancelButtonText: 'Cancelar'
+            });
+            if (!entrada.isConfirmed) return;
+            motivo = entrada.value || null;
+        }
+        boton.disabled = true;
+        try {
+            const url = boton.dataset.accion === 'denegar'
+                ? '/tutor/recoleccion/denegar'
+                : '/tutor/recoleccion/restablecer';
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ menor_id: boton.dataset.menor, tutor_id: boton.dataset.tutor, motivo })
+            });
+            const result = await response.json().catch(() => ({}));
+            await Swal.fire(response.ok ? 'Listo' : 'Error', result.message || result.error || 'No se pudo completar la acción', response.ok ? 'success' : 'error');
+            if (response.ok) location.reload();
+        } catch (error) {
+            await Swal.fire('Error', 'No se pudo conectar con el servidor', 'error');
+        } finally {
+            boton.disabled = false;
+        }
     });
-    const result = await response.json();
-    await Swal.fire(result.success ? 'Autorización guardada' : 'No se pudo guardar', result.message || result.error, result.success ? 'success' : 'error');
-    if (result.success) window.location.reload();
-}));
+});
 </script>
 </body>
 </html>

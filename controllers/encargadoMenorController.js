@@ -22,6 +22,13 @@ import {
     grupoPorEdad,
     reglaCuatroAnios,
 } from "../lib/edad.js";
+import {
+    badgeGravedad,
+    etiquetaGravedad,
+    etiquetaTipoEvento,
+    GRAVEDADES_EVENTO,
+    TIPOS_EVENTO_MEDICO,
+} from "../lib/sprint4.js";
 import { getEstadoLabel } from "../lib/estatus.js";
 
 export const getMenorEncargado = async (req, res) => {
@@ -73,6 +80,8 @@ export const getMenorEncargado = async (req, res) => {
 
         const [reportesBase] = await connection.query(`
             SELECT r.id, r.sintomas, r.descripcion, r.estado,
+                   r.tipo_evento, TIME_FORMAT(r.hora_evento, '%H:%i') AS hora_evento,
+                   r.lugar_evento, r.gravedad,
                    DATE_FORMAT(r.fecha_reporte, '%Y-%m-%d %H:%i') AS fecha_reporte,
                    r.nota_atencion, ua.name AS atendido_por_nombre
             FROM reportes_salud r
@@ -87,7 +96,23 @@ export const getMenorEncargado = async (req, res) => {
             sintomasTexto: etiquetasSintomas(reporte.sintomas),
             estadoLabel: etiquetaEstadoReporte(reporte.estado),
             estadoBadge: badgeEstadoReporte(reporte.estado),
+            tipoEventoLabel: etiquetaTipoEvento(reporte.tipo_evento),
+            gravedadLabel: etiquetaGravedad(reporte.gravedad),
+            gravedadBadge: badgeGravedad(reporte.gravedad),
         }));
+
+        // Conducta: lista aparte; nunca se mezcla con los reportes de salud.
+        const [conductas] = await connection.query(`
+            SELECT c.id, c.descripcion,
+                   TIME_FORMAT(c.hora_evento, '%H:%i') AS hora_evento,
+                   DATE_FORMAT(c.fecha_reporte, '%Y-%m-%d %H:%i') AS fecha_reporte,
+                   u.name AS reportado_por_nombre
+            FROM reportes_conducta c
+            LEFT JOIN user u ON u.id = c.reportado_por
+            WHERE c.menor_id = ?
+            ORDER BY c.fecha_reporte DESC, c.id DESC
+            LIMIT 10
+        `, [menorId]);
 
         const [somatometriasBase] = await connection.query(`
             SELECT s.id, DATE_FORMAT(s.fecha, '%Y-%m-%d') AS fecha,
@@ -133,10 +158,13 @@ export const getMenorEncargado = async (req, res) => {
             menor,
             tutores,
             reportes,
+            conductas,
             somatometrias,
             ultimaSomatometria,
             comedorHoy: comedor[0] ?? null,
             sintomasCatalogo: SINTOMAS,
+            tiposEvento: TIPOS_EVENTO_MEDICO.map((clave) => ({ clave, etiqueta: etiquetaTipoEvento(clave) })),
+            gravedades: GRAVEDADES_EVENTO.map((clave) => ({ clave, etiqueta: etiquetaGravedad(clave) })),
         });
     } catch (error) {
         console.error("Error obteniendo la ficha del menor para el encargado:", error);

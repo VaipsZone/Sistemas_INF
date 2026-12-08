@@ -138,6 +138,6 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
-# Markdown documentation (README stays tracked)
+# Markdown documentation: only the consolidated file stays tracked
 *.md
-!README.md
+!DOCUMENTACION.md

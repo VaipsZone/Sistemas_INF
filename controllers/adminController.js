@@ -48,9 +48,11 @@ export const createUser = async (req, res) => {
             return res.status(400).json({ error: "No se pudo crear el usuario" });
         }
 
+        // Los tutores entran con su CURP como contraseña temporal: se marca la
+        // cuenta para pedirle el cambio al iniciar sesión.
         await connection.query(
-            "UPDATE user SET role = ? WHERE id = ?",
-            [rol, result.user.id]
+            "UPDATE user SET role = ?, debe_cambiar_password = ? WHERE id = ?",
+            [rol, rol === "tutor" ? 1 : 0, result.user.id]
         );
         if (rol === "tutor") {
             await connection.query(
@@ -68,7 +70,7 @@ export const createUser = async (req, res) => {
     }
 };
 
-// Render dashboard page with users list
+// Render dashboard page with users list and Sprint 6 summary
 export const getDashboard = async (req, res) => {
     let connection;
     try {
@@ -76,7 +78,47 @@ export const getDashboard = async (req, res) => {
         const [users] = await connection.query(
             "SELECT id AS log_id, name AS Usuario, email AS Email, role AS Rol FROM user"
         );
-        res.render("admin/dashboard", { users });
+
+        const [menoresActivos] = await connection.query(
+            "SELECT COUNT(*) AS total FROM menor WHERE estado = 1"
+        );
+        const [usuariosPorRol] = await connection.query(
+            "SELECT role, COUNT(*) AS total FROM user GROUP BY role ORDER BY role"
+        );
+        const [actividadesHoy] = await connection.query(
+            "SELECT COUNT(*) AS total FROM actividades_asignadas WHERE fecha = CURDATE()"
+        );
+        const [reportesTardios] = await connection.query(
+            "SELECT COUNT(*) AS total FROM reportes_entrega_tardia"
+        );
+        const [alertasLegales] = await connection.query(`
+            SELECT COUNT(*) AS total FROM (
+                SELECT menor_id FROM reportes_entrega_tardia
+                GROUP BY menor_id HAVING COUNT(*) >= 3
+            ) alertas
+        `);
+        const [entregasHoy] = await connection.query(
+            "SELECT COUNT(*) AS total FROM registros_entrega WHERE fecha = CURDATE()"
+        );
+        const [gruposSinEncargado] = await connection.query(
+            "SELECT COUNT(*) AS total FROM grupos WHERE encargado_user_id IS NULL"
+        );
+
+        res.render("admin/dashboard", {
+            users,
+            resumen: {
+                menoresActivos: Number(menoresActivos[0]?.total ?? 0),
+                usuariosPorRol: usuariosPorRol.map((fila) => ({
+                    role: fila.role,
+                    total: Number(fila.total),
+                })),
+                actividadesHoy: Number(actividadesHoy[0]?.total ?? 0),
+                reportesTardios: Number(reportesTardios[0]?.total ?? 0),
+                alertasLegales: Number(alertasLegales[0]?.total ?? 0),
+                entregasHoy: Number(entregasHoy[0]?.total ?? 0),
+                gruposSinEncargado: Number(gruposSinEncargado[0]?.total ?? 0),
+            },
+        });
     } catch (error) {
         console.error("Error fetching users:", error);
         res.status(500).send("Error interno");
@@ -85,13 +127,32 @@ export const getDashboard = async (req, res) => {
     }
 };
 
-// API to get all users (JSON) for AJAX if needed
+// API JSON de usuarios con filtro server-side por rol y búsqueda por nombre/correo.
+const ROLES_FILTRABLES = new Set(["administrativo", "encargado", "enfermeria", "tutor"]);
+
 export const getUsers = async (req, res) => {
     let connection;
     try {
+        const rol = typeof req.query.rol === "string" ? req.query.rol.trim().toLowerCase() : "";
+        const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+        const filtros = [];
+        const params = [];
+        if (ROLES_FILTRABLES.has(rol)) {
+            filtros.push("role = ?");
+            params.push(rol);
+        }
+        if (q) {
+            filtros.push("(LOWER(name) LIKE LOWER(?) OR LOWER(email) LIKE LOWER(?))");
+            const patron = `%${q.slice(0, 100)}%`;
+            params.push(patron, patron);
+        }
+        const where = filtros.length ? `WHERE ${filtros.join(" AND ")}` : "";
         connection = await db.pool.getConnection();
         const [users] = await connection.query(
-            "SELECT id AS log_id, name AS Usuario, email AS Email, role AS Rol FROM user"
+            `SELECT id AS log_id, name AS Usuario, email AS Email, role AS Rol
+             FROM user ${where}
+             ORDER BY name, email`,
+            params
         );
         res.json(users);
     } catch (error) {

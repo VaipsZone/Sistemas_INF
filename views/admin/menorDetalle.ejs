@@ -6,7 +6,7 @@
 </head>
 <body class="bg-light">
 <%- include('../partials/navbar.ejs') -%>
-<main class="container py-5">
+<main id="contenido" class="container py-5">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div>
             <a href="/admin/menores" class="text-decoration-none">&larr; Volver a menores</a>
@@ -67,9 +67,10 @@
                     <h2 class="h5 mb-0">Tutores</h2>
                     <span class="badge bg-secondary"><%= tutores.length %></span>
                 </div>
-                <div class="table-responsive">
+                <div class="table-responsive" tabindex="0" role="region" aria-label="Tutores del menor">
                     <table class="table align-middle mb-0">
-                        <thead class="table-light"><tr><th>Nombre</th><th>Parentesco</th><th>Teléfono</th><th>Email</th></tr></thead>
+                        <caption class="visually-hidden">Tutores del menor</caption>
+                        <thead class="table-light"><tr><th scope="col">Nombre</th><th scope="col">Parentesco</th><th scope="col">Teléfono</th><th scope="col">Email</th></tr></thead>
                         <tbody>
                         <% if (!tutores.length) { %>
                             <tr><td colspan="4" class="text-center text-muted py-4">Sin tutores registrados.</td></tr>
@@ -109,9 +110,10 @@
 
             <div class="card shadow-sm border-0 mt-4">
                 <div class="card-header bg-white"><h2 class="h5 mb-0">Historial de estatus</h2></div>
-                <div class="table-responsive">
+                <div class="table-responsive" tabindex="0" role="region" aria-label="Historial de estatus del menor">
                     <table class="table align-middle mb-0">
-                        <thead class="table-light"><tr><th>Fecha</th><th>Cambio</th><th>Motivo</th><th>Usuario</th></tr></thead>
+                        <caption class="visually-hidden">Historial de estatus del menor</caption>
+                        <thead class="table-light"><tr><th scope="col">Fecha</th><th scope="col">Cambio</th><th scope="col">Motivo</th><th scope="col">Usuario</th></tr></thead>
                         <tbody>
                         <% if (!historial.length) { %>
                             <tr><td colspan="4" class="text-center text-muted py-4">Sin bajas ni reinscripciones registradas.</td></tr>

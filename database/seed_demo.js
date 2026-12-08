@@ -22,6 +22,7 @@ const FAMILIAS = [
         tutores: [
             { nombre: "Carlos", apellido_pat: "López", apellido_mat: "García", curp: "LOGC900101HDFPRR03", telefono: "5512345678", email: "carlos.lopez@tastyapp.local", parentesco: "padre", principal: 1 },
             { nombre: "Ana", apellido_pat: "Ramírez", apellido_mat: "Díaz", curp: "RADA920202MDFMZN04", telefono: "5512345679", email: "ana.ramirez@tastyapp.local", parentesco: "madre", principal: 0 },
+            { nombre: "Elena", apellido_pat: "García", apellido_mat: "López", curp: "GALE520412MDFRRT08", telefono: "5512345686", email: "elena.garcia@tastyapp.local", parentesco: "abuela", principal: 0 },
         ],
         menores: [
             { nombre: "Mateo", apellido_pat: "López", apellido_mat: "Ramírez", curp: "LOPM260615MDFPRR01", fecha_nacimiento: "2026-06-15" },
@@ -44,6 +45,7 @@ const FAMILIAS = [
         tutores: [
             { nombre: "Jorge", apellido_pat: "García", apellido_mat: "Núñez", curp: "GANJ870303HDFRZR11", telefono: "5512345682", email: "jorge.garcia@tastyapp.local", parentesco: "padre", principal: 1 },
             { nombre: "Mónica", apellido_pat: "Torres", apellido_mat: "Vega", curp: "TOVM910909MDFRGN12", telefono: "5512345683", email: "monica.torres@tastyapp.local", parentesco: "madre", principal: 0 },
+            { nombre: "Sergio", apellido_pat: "Núñez", apellido_mat: "Vega", curp: "NUVS790916HDFRZG04", telefono: "5512345687", email: "sergio.nunez@tastyapp.local", parentesco: "tio", principal: 0 },
         ],
         menores: [
             { nombre: "Emiliano", apellido_pat: "García", apellido_mat: "Torres", curp: "GATE240122HDFRRL09", fecha_nacimiento: "2024-01-22" },
@@ -75,6 +77,41 @@ const crearUsuario = async ({ name, email, role }) => {
     if (!resultado?.user?.id) throw new Error(`No se pudo crear el usuario ${email}`);
     await db.pool.query("UPDATE user SET role = ? WHERE id = ?", [role, resultado.user.id]);
     return resultado.user.id;
+};
+
+/**
+ * Sprint 6: cada tutor/padre demo tiene una cuenta propia con su correo y
+ * contraseña inicial igual a su CURP. La cuenta queda marcada con
+ * debe_cambiar_password para que el recordatorio aparezca al iniciar sesión.
+ * Es idempotente: si la cuenta ya existe solo garantiza el rol y el vínculo,
+ * sin resetear una contraseña que el tutor ya haya cambiado.
+ */
+const crearCuentaTutor = async (tutor) => {
+    if (!tutor.email) return null;
+    const nombre = `${tutor.nombre} ${tutor.apellido_pat}`.trim();
+    const passwordInicial = String(tutor.curp || "").trim().toUpperCase();
+    if (passwordInicial.length !== 18) {
+        throw new Error(`CURP inválida para el tutor ${tutor.email}`);
+    }
+
+    const [existentes] = await db.pool.query("SELECT id FROM user WHERE email = ?", [tutor.email]);
+    let userId;
+    if (existentes.length) {
+        userId = existentes[0].id;
+        await db.pool.query("UPDATE user SET role = 'tutor' WHERE id = ?", [userId]);
+    } else {
+        const resultado = await auth.api.signUpEmail({
+            body: { name: nombre, email: tutor.email, password: passwordInicial },
+        });
+        if (!resultado?.user?.id) throw new Error(`No se pudo crear la cuenta del tutor ${tutor.email}`);
+        userId = resultado.user.id;
+        await db.pool.query(
+            "UPDATE user SET role = 'tutor', debe_cambiar_password = 1 WHERE id = ?",
+            [userId]
+        );
+    }
+    await db.pool.query("UPDATE tutores SET user_id = ? WHERE id = ?", [userId, tutor.id]);
+    return userId;
 };
 
 const main = async () => {
@@ -224,10 +261,25 @@ const main = async () => {
         console.log("La base ya tiene menores: no se duplican los datos demo.");
     }
 
-    console.log("\nCredenciales demo (contraseña única para todos):");
-    console.log(`  Contraseña: ${PASSWORD}\n`);
+    // Sprint 6: las cuentas de tutores también se crean en el SEED, con su
+    // CURP como contraseña inicial. Se ejecuta siempre (aunque los menores ya
+    // existan) para que un seed parcialmente aplicado quede completo.
+    console.log("Asegurando cuentas de tutores (contraseña inicial = CURP)...");
+    const [tutores] = await db.pool.query(
+        "SELECT id, nombre, apellido_pat, curp, email FROM tutores"
+    );
+    for (const tutor of tutores) {
+        await crearCuentaTutor(tutor);
+    }
+
+    console.log("\nCredenciales demo:");
+    console.log(`  Staff (contraseña ${PASSWORD}):`);
     for (const usuario of USUARIOS) {
-        console.log(`  ${usuario.role.padEnd(14)} ${usuario.email}`);
+        console.log(`    ${usuario.role.padEnd(14)} ${usuario.email}`);
+    }
+    console.log("  Tutores/padres (contraseña inicial = su CURP; se pedirá cambiarla):");
+    for (const tutor of tutores) {
+        console.log(`    tutor          ${tutor.email}  ->  ${tutor.curp}`);
     }
     console.log("");
 };

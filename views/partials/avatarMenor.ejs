@@ -1,0 +1,19 @@
+<%
+    // Avatar circular del menor. Muestra la foto si existe; mientras no haya
+    // foto registrada, deja un placeholder con silueta para identificar al niño.
+    const tam = Number(locals.tamano) > 0 ? Number(locals.tamano) : 44;
+    const menorActual = locals.menor || null;
+    const nombre = menorActual && menorActual.nombre ? menorActual.nombre : "Menor";
+    const foto = menorActual && menorActual.foto ? menorActual.foto : null;
+%>
+<span class="avatar-menor d-inline-flex align-items-center justify-content-center rounded-circle bg-light border"
+      style="width:<%= tam %>px;height:<%= tam %>px;flex:0 0 <%= tam %>px;overflow:hidden;"
+      title="<%= nombre %>">
+    <% if (foto) { %>
+        <img src="<%= foto %>" alt="Foto de <%= nombre %>"
+             style="width:100%;height:100%;object-fit:cover;display:block;">
+    <% } else { %>
+        <i class="bi bi-person-fill text-secondary" style="font-size:<%= Math.round(tam * 0.5) %>px;" aria-hidden="true"></i>
+        <span class="visually-hidden">Foto pendiente de <%= nombre %></span>
+    <% } %>
+</span>

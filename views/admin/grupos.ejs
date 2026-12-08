@@ -11,7 +11,7 @@
 </head>
 <body class="bg-light">
 <%- include('../partials/navbar.ejs') -%>
-<main class="container py-5">
+<main id="contenido" class="container py-5">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <p class="text-primary fw-semibold mb-1">Administración</p>
@@ -46,7 +46,7 @@
                             </p>
                             <form class="assign-manager-form" data-grupo="<%= grupo.id %>">
                                 <div class="input-group input-group-sm">
-                                    <select class="form-select" name="encargado_user_id">
+                                    <select class="form-select" name="encargado_user_id" aria-label="Encargado del grupo <%= grupo.clave %>">
                                         <option value="">Sin asignar</option>
                                         <% encargados.forEach((encargado) => { %>
                                             <option value="<%= encargado.id %>" <%= grupo.encargado_user_id === encargado.id ? 'selected' : '' %>>
@@ -72,16 +72,17 @@
             </div>
             <span class="badge bg-secondary"><%= menores.length %> menor<%= menores.length === 1 ? '' : 'es' %></span>
         </div>
-        <div class="table-responsive">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Menores activos y su grupo asignado">
             <table class="table table-hover align-middle mb-0 minor-table">
+                <caption class="visually-hidden">Menores activos y su grupo asignado</caption>
                 <thead class="table-light">
                     <tr>
-                        <th>Menor</th>
-                        <th>Edad</th>
-                        <th>Grupo actual</th>
-                        <th>Grupo por edad</th>
-                        <th>Alerta de egreso</th>
-                        <th>Mover a</th>
+                        <th scope="col">Menor</th>
+                        <th scope="col">Edad</th>
+                        <th scope="col">Grupo actual</th>
+                        <th scope="col">Grupo por edad</th>
+                        <th scope="col">Alerta de egreso</th>
+                        <th scope="col">Mover a</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -120,7 +121,7 @@
                             </td>
                             <td>
                                 <form class="move-minor-form d-flex gap-2" data-menor="<%= menor.id %>">
-                                    <select class="form-select form-select-sm" name="grupo_id" required>
+                                    <select class="form-select form-select-sm" name="grupo_id" required aria-label="Mover a grupo a <%= menor.nombre %>">
                                         <option value="">Seleccionar grupo</option>
                                         <% grupos.forEach((grupo) => { %>
                                             <option value="<%= grupo.id %>" <%= Number(menor.grupo_id) === grupo.id ? 'selected' : '' %>>

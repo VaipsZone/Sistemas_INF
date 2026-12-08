@@ -7,16 +7,31 @@
         .checklist-card { border-left: 4px solid #0d6efd; }
         .checklist-card.no-group { border-left-color: #ffc107; }
         .minor-name { font-weight: 600; }
+        .checklist-table tbody td:first-child {
+            border-left: 4px solid #0d6efd;
+            padding-left: 1rem;
+        }
+        .checklist-table tbody tr.table-warning td:first-child {
+            border-left-color: #ffc107;
+        }
+        .checklist-table tbody td[colspan]:first-child {
+            border-left: 0;
+        }
+        .checklist-minor {
+            display: flex;
+            align-items: center;
+            gap: .65rem;
+        }
     </style>
 </head>
 <body class="bg-light">
 <%- include('../partials/navbar.ejs') -%>
-<main class="container py-5">
+<main id="contenido" class="container py-5">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div>
-            <p class="text-primary fw-semibold mb-1">Sprint 3 · Recepción</p>
             <h1 class="fw-bold mb-1">Checklist de ingreso</h1>
             <p class="text-muted mb-0">La inspección física debe completarse antes de marcar al menor como ingresado.</p>
+            <p class="small text-muted mb-0 mt-1">El resumen incluye medicamentos, alimentación, atenciones cerradas, incidentes/eventos y conducta de hoy. No existe un registro separado de procedimientos: se muestran las atenciones.</p>
         </div>
         <div class="text-end">
             <span class="badge bg-dark"><%= hoy %></span>
@@ -32,6 +47,14 @@
         <div class="alert alert-warning">
             <i class="bi bi-exclamation-triangle me-1"></i>
             No tienes un grupo asignado. Un administrativo debe asignarte uno para registrar ingresos.
+        </div>
+    <% } %>
+
+    <% if (!ventanaEntrada.abierta) { %>
+        <div class="alert alert-warning" role="status">
+            <i class="bi bi-clock-history me-1"></i>
+            <%= ventanaEntrada.mensaje %>
+            Ahora el registro está cerrado; se habilita de <%= ventanaEntrada.inicio %> a <%= ventanaEntrada.fin %>.
         </div>
     <% } %>
 
@@ -66,32 +89,44 @@
         <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
                 <h2 class="h5 mb-0">Checklist de hoy</h2>
-                <p class="text-muted small mb-0">Cada menor solo puede tener una inspección por día.</p>
+                <p class="text-muted small mb-0">Cada menor solo puede tener una inspección por día. Ventana de hoy: <%= ventanaEntrada.inicio %>–<%= ventanaEntrada.fin %> (hora del servidor).</p>
             </div>
-            <span class="badge bg-secondary"><%= resumen.inspeccionados %> / <%= resumen.total %> completados</span>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge bg-secondary">Hora del servidor: <%= horaServidor %></span>
+                <span class="badge bg-secondary"><%= resumen.inspeccionados %> / <%= resumen.total %> completados</span>
+            </div>
         </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Checklist de ingreso de hoy">
+            <table class="table table-hover align-middle mb-0 checklist-table">
+                <caption class="visually-hidden">Checklist de ingreso de hoy</caption>
                 <thead class="table-light">
                     <tr>
-                        <th>Menor</th>
-                        <th>Grupo</th>
-                        <th>Estado físico</th>
-                        <th>Ingreso</th>
-                        <th>Recibido por</th>
-                        <th>Observaciones</th>
-                        <th class="text-end">Acción</th>
+                        <th scope="col">Menor</th>
+                        <th scope="col">Grupo</th>
+                        <th scope="col">Estado físico</th>
+                        <th scope="col">Ingreso</th>
+                        <th scope="col">Recibido por</th>
+                        <th scope="col">Observaciones</th>
+                        <th scope="col">Resumen de salud hoy</th>
+                        <th scope="col" class="text-end">Acción</th>
                     </tr>
                 </thead>
                 <tbody>
                 <% if (!menores.length) { %>
-                    <tr><td colspan="7" class="text-center text-muted py-4">
+                    <tr><td colspan="8" class="text-center text-muted py-4">
                         No hay menores activos disponibles. Asigna un grupo o registra menores.
                     </td></tr>
                 <% } %>
                 <% menores.forEach((menor) => { %>
                     <tr class="<%= menor.ingreso_id ? '' : 'table-warning' %>">
-                        <td class="minor-name"><%= menor.nombre %></td>
+                        <td class="minor-name">
+                            <div class="checklist-minor">
+                                <span aria-hidden="true" class="flex-shrink-0">
+                                    <%- include('../partials/avatarMenor', { menor: { nombre: menor.nombre }, tamano: 40 }) -%>
+                                </span>
+                                <span><%= menor.nombre %></span>
+                            </div>
+                        </td>
                         <td><span class="badge bg-light text-dark border"><%= menor.grupo_clave || 'Sin grupo' %></span></td>
                         <td>
                             <% if (menor.ingreso_id) { %>
@@ -116,11 +151,95 @@
                         </td>
                         <td class="small"><%= menor.recibido_por_nombre || '—' %></td>
                         <td class="small text-muted"><%= menor.observaciones || '—' %></td>
+                        <td class="small" style="min-width: 300px;">
+                            <% const saludHoy = menor.resumenDiario; %>
+                            <% const totalMovimientos = saludHoy.totalMedicamentos + saludHoy.totalComidas
+                                + saludHoy.totalAtenciones + saludHoy.totalIncidentes + saludHoy.totalConductas; %>
+                            <% if (totalMovimientos) { %>
+                                <details>
+                                    <summary class="text-primary fw-semibold">
+                                        <%= saludHoy.totalMedicamentos %> medicamento<%= saludHoy.totalMedicamentos === 1 ? '' : 's' %>
+                                        · <%= saludHoy.totalComidas %> comida<%= saludHoy.totalComidas === 1 ? '' : 's' %>
+                                        · <%= saludHoy.totalIncidentes %> incidente<%= saludHoy.totalIncidentes === 1 ? '' : 's' %>
+                                        · <%= saludHoy.totalConductas %> conducta<%= saludHoy.totalConductas === 1 ? '' : 's' %>
+                                        · <%= saludHoy.totalAtenciones %> atención<%= saludHoy.totalAtenciones === 1 ? '' : 'es' %> cerrada<%= saludHoy.totalAtenciones === 1 ? '' : 's' %>
+                                    </summary>
+                                    <% if (saludHoy.medicamentos.length) { %>
+                                        <div class="fw-semibold mt-2">Medicamentos registrados hoy</div>
+                                        <ul class="ps-3 mb-2">
+                                            <% saludHoy.medicamentos.forEach((medicamento) => { %>
+                                                <li>
+                                                    <strong><%= medicamento.medicamento %></strong> · <%= medicamento.dosis %>
+                                                    <div class="text-muted">Horario indicado: <%= medicamento.horario || '—' %> · <%= medicamento.devuelto ? 'Devuelto al tutor' : 'Pendiente de devolución' %></div>
+                                                    <% if (medicamento.registradoPor) { %><div class="text-muted">Registró: <%= medicamento.registradoPor %></div><% } %>
+                                                </li>
+                                            <% }); %>
+                                        </ul>
+                                    <% } %>
+                                    <% if (saludHoy.comidas.length) { %>
+                                        <div class="fw-semibold mt-2">Alimentación de hoy</div>
+                                        <ul class="ps-3 mb-2">
+                                            <% saludHoy.comidas.forEach((comida) => { %>
+                                                <li>
+                                                    <strong class="<%= comida.comio ? 'text-success' : 'text-danger' %>"><%= comida.comio ? 'Comió' : 'No comió' %></strong>
+                                                    <% if (comida.observacion) { %><div class="text-muted">Observación: <%= comida.observacion %></div><% } %>
+                                                    <% if (comida.registradoPor) { %><div class="text-muted">Registró: <%= comida.registradoPor %></div><% } %>
+                                                </li>
+                                            <% }); %>
+                                        </ul>
+                                    <% } %>
+                                    <% if (saludHoy.incidentes.length) { %>
+                                        <div class="fw-semibold mt-2">Incidentes y eventos de salud de hoy</div>
+                                        <ul class="ps-3 mb-2">
+                                            <% saludHoy.incidentes.forEach((incidente) => { %>
+                                                <li>
+                                                    <strong><%= incidente.hora || 'Hora no disponible' %> · <%= tipoEventoLabels[incidente.tipoEvento] || 'Sin clasificar' %></strong>
+                                                    <span class="badge <%= estadoReporteBadge(incidente.estado) %>"><%= estadoReporteLabel(incidente.estado) %></span>
+                                                    <% if (incidente.gravedad) { %>
+                                                        <span class="badge <%= gravedadBadges[incidente.gravedad] || 'bg-secondary' %>"><%= gravedadLabels[incidente.gravedad] || incidente.gravedad %></span>
+                                                    <% } %>
+                                                    <div>Síntomas: <%= incidente.sintomasTexto %></div>
+                                                    <% if (incidente.lugar) { %><div class="text-muted">Lugar: <%= incidente.lugar %></div><% } %>
+                                                    <% if (incidente.descripcion) { %><div><%= incidente.descripcion %></div><% } %>
+                                                </li>
+                                            <% }); %>
+                                        </ul>
+                                    <% } %>
+                                    <% if (saludHoy.atenciones.length) { %>
+                                        <div class="fw-semibold mt-2">Atenciones de Enfermería cerradas hoy</div>
+                                        <ul class="ps-3 mb-2">
+                                            <% saludHoy.atenciones.forEach((atencion) => { %>
+                                                <li>
+                                                    <strong><%= atencion.hora || 'Hora no disponible' %> · <%= atencion.sintomasTexto %></strong>
+                                                    <% if (atencion.descripcion) { %><div><%= atencion.descripcion %></div><% } %>
+                                                    <% if (atencion.nota) { %><div class="text-success">Atención: <%= atencion.nota %></div><% } %>
+                                                    <% if (atencion.atendidoPor) { %><div class="text-muted">Atendió: <%= atencion.atendidoPor %></div><% } %>
+                                                </li>
+                                            <% }); %>
+                                        </ul>
+                                    <% } %>
+                                    <% if (saludHoy.conductas.length) { %>
+                                        <div class="fw-semibold mt-2">Reportes de conducta de hoy</div>
+                                        <ul class="ps-3 mb-0">
+                                            <% saludHoy.conductas.forEach((conducta) => { %>
+                                                <li>
+                                                    <strong><%= conducta.hora || 'Hora no disponible' %></strong>
+                                                    <div><%= conducta.descripcion || 'Sin descripción' %></div>
+                                                </li>
+                                            <% }); %>
+                                        </ul>
+                                    <% } %>
+                                </details>
+                            <% } else { %>
+                                <span class="text-muted">Sin movimientos registrados hoy.</span>
+                            <% } %>
+                        </td>
                         <td class="text-end">
                             <% if (!menor.ingreso_id) { %>
                                 <button type="button" class="btn btn-sm btn-primary btn-inspeccion"
                                         data-menor-id="<%= menor.id %>"
-                                        data-menor-nombre="<%= menor.nombre %>">
+                                        data-menor-nombre="<%= menor.nombre %>"
+                                        <%= ventanaEntrada.abierta ? '' : 'disabled aria-disabled="true" title="Fuera de la ventana de registro"' %>>
                                     Registrar inspección
                                 </button>
                             <% } else { %>
@@ -138,16 +257,17 @@
         <div class="card-header bg-white">
             <h2 class="h5 mb-0">Últimos 7 días</h2>
         </div>
-        <div class="table-responsive">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Ingresos de los últimos 7 días">
             <table class="table table-sm align-middle mb-0">
+                <caption class="visually-hidden">Ingresos de los últimos 7 días</caption>
                 <thead class="table-light">
                     <tr>
-                        <th>Fecha</th>
-                        <th>Menor</th>
-                        <th>Grupo</th>
-                        <th>Estado físico</th>
-                        <th>Ingreso</th>
-                        <th>Recibido por</th>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Menor</th>
+                        <th scope="col">Grupo</th>
+                        <th scope="col">Estado físico</th>
+                        <th scope="col">Ingreso</th>
+                        <th scope="col">Recibido por</th>
                     </tr>
                 </thead>
                 <tbody>

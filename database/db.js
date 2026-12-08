@@ -1,10 +1,9 @@
 import 'dotenv/config';
 import mysql from 'mysql2/promise';
 import { GRUPOS } from '../lib/edad.js';
-import { RESTRICCIONES_COMEDOR } from '../lib/sprint4.js';
 
 /** Versión del esquema que espera esta versión del código. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 9;
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
@@ -16,6 +15,57 @@ const pool = mysql.createPool({
   connectionLimit: 10,
   queueLimit: 0
 });
+
+// Modo prueba opcional: DB_TEST_NOW (YYYY-MM-DD HH:MM:SS) fija la hora y
+// DB_TEST_TZ (offset ±HH:MM, default -09:00) la zona. Sin DB_TEST_NOW no cambia nada.
+const dbTestNow = process.env.DB_TEST_NOW?.trim();
+const dbTestTz = (process.env.DB_TEST_TZ ?? '-09:00').trim();
+
+if (dbTestNow) {
+  const nodeEnv = String(process.env.NODE_ENV ?? '').toLowerCase();
+  if (!['development', 'dev', 'test'].includes(nodeEnv)) {
+    throw new Error('[db] DB_TEST_NOW solo se permite con NODE_ENV=development/dev/test.');
+  }
+
+  const match = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(dbTestNow);
+  if (!match) {
+    throw new Error(`[db] DB_TEST_NOW="${dbTestNow}" invalido: se espera YYYY-MM-DD HH:MM:SS.`);
+  }
+  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  utc.setUTCFullYear(year);
+  if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 ||
+      utc.getUTCDate() !== day || utc.getUTCHours() !== hour ||
+      utc.getUTCMinutes() !== minute || utc.getUTCSeconds() !== second) {
+    throw new Error(`[db] DB_TEST_NOW="${dbTestNow}" no es una fecha real.`);
+  }
+
+  const tzMatch = /^([+-])(\d{2}):(\d{2})$/.exec(dbTestTz);
+  if (!tzMatch) {
+    throw new Error(`[db] DB_TEST_TZ="${dbTestTz}" invalido: se espera ±HH:MM.`);
+  }
+  const offsetMinutes = (tzMatch[1] === '-' ? -1 : 1) * (Number(tzMatch[2]) * 60 + Number(tzMatch[3]));
+  if (tzMatch[3] > 59 || offsetMinutes > 14 * 60 || offsetMinutes < -(13 * 60 + 59)) {
+    throw new Error(`[db] DB_TEST_TZ="${dbTestTz}" fuera de rango MySQL (-13:59..+14:00).`);
+  }
+
+  const epochSegundos = Date.UTC(year, month - 1, day, hour, minute, second) / 1000 - offsetMinutes * 60;
+  if (!Number.isInteger(epochSegundos) || epochSegundos < 0 || epochSegundos > 4294967295) {
+    throw new Error(`[db] DB_TEST_NOW="${dbTestNow}" fuera del rango TIMESTAMP MySQL (0..4294967295).`);
+  }
+
+  console.warn(`[db] Modo prueba activo: hora simulada ${dbTestNow} (epoch ${epochSegundos}s) con zona ${dbTestTz}. NO usar en produccion.`);
+  pool.on('connection', connection => connection.query(
+    'SET SESSION time_zone = ?, timestamp = ?',
+    [dbTestTz, epochSegundos],
+    error => {
+      if (error) {
+        console.error('[db] No se pudo aplicar hora de prueba:', error.message);
+        connection.destroy();
+      }
+    }
+  ));
+}
 
 const hasColumn = async (connection, table, column) => {
   const [rows] = await connection.query(
@@ -436,35 +486,416 @@ export const ensureSprint4Schema = async () => {
       ) ENGINE=InnoDB
     `);
 
-    // US4.3: restricciones precargadas por rango de edad.
+    // Las restricciones alimentarias ya no se agrupan por rango de edad:
+    // desde la versión 5 se registran por menor en
+    // menor_restricciones_alimentarias (ensureSprint5Schema).
+  } finally {
+    connection.release();
+  }
+};
+
+/**
+ * Sprint 5: restricciones médicas/alimentarias individuales por menor.
+ * Idempotente: crea la tabla y completa columnas, índice único y FK si
+ * una ejecución anterior quedó a medias. No toca comedor_restricciones.
+ */
+export const ensureSprint5Schema = async () => {
+  const connection = await pool.getConnection();
+  try {
     await connection.query(`
-      CREATE TABLE IF NOT EXISTS comedor_restricciones (
+      CREATE TABLE IF NOT EXISTS menor_restricciones_alimentarias (
         id INT NOT NULL AUTO_INCREMENT,
-        grupo_id INT NOT NULL,
+        menor_id INT NOT NULL,
         restriccion VARCHAR(255) NOT NULL,
-        orden TINYINT NOT NULL DEFAULT 1,
+        registrado_por VARCHAR(36) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (id),
-        UNIQUE KEY restriccion_grupo_texto_unique (grupo_id, restriccion),
-        FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE
+        UNIQUE KEY restriccion_menor_texto_unique (menor_id, restriccion),
+        KEY restriccion_registrado_por_idx (registrado_por),
+        CONSTRAINT restriccion_menor_fk
+          FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE CASCADE,
+        CONSTRAINT restriccion_usuario_fk
+          FOREIGN KEY (registrado_por) REFERENCES user(id) ON DELETE SET NULL
       ) ENGINE=InnoDB
     `);
 
-    for (const [clave, restricciones] of Object.entries(RESTRICCIONES_COMEDOR)) {
-      for (const [indice, restriccion] of restricciones.entries()) {
-        await connection.query(`
-          INSERT INTO comedor_restricciones (grupo_id, restriccion, orden)
-          SELECT g.id, ?, ? FROM grupos g WHERE g.clave = ?
-          ON DUPLICATE KEY UPDATE orden = VALUES(orden)
-        `, [restriccion, indice + 1, clave]);
-      }
+    if (!(await hasColumn(connection, "menor_restricciones_alimentarias", "registrado_por"))) {
+      await connection.query(
+        "ALTER TABLE menor_restricciones_alimentarias ADD COLUMN registrado_por VARCHAR(36) NULL"
+      );
+    }
+    if (!(await hasColumn(connection, "menor_restricciones_alimentarias", "updated_at"))) {
+      await connection.query(
+        "ALTER TABLE menor_restricciones_alimentarias ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
+      );
+    }
+    if (
+      !(await hasIndex(
+        connection,
+        "menor_restricciones_alimentarias",
+        "restriccion_menor_texto_unique"
+      ))
+    ) {
+      await connection.query(
+        "ALTER TABLE menor_restricciones_alimentarias ADD UNIQUE KEY restriccion_menor_texto_unique (menor_id, restriccion)"
+      );
+    }
+    if (
+      !(await hasIndex(
+        connection,
+        "menor_restricciones_alimentarias",
+        "restriccion_registrado_por_idx"
+      ))
+    ) {
+      await connection.query(
+        "ALTER TABLE menor_restricciones_alimentarias ADD KEY restriccion_registrado_por_idx (registrado_por)"
+      );
+    }
+    if (!(await hasConstraint(connection, "menor_restricciones_alimentarias", "restriccion_menor_fk"))) {
+      await connection.query(
+        "ALTER TABLE menor_restricciones_alimentarias ADD CONSTRAINT restriccion_menor_fk FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE CASCADE"
+      );
+    }
+    if (!(await hasConstraint(connection, "menor_restricciones_alimentarias", "restriccion_usuario_fk"))) {
+      await connection.query(
+        "ALTER TABLE menor_restricciones_alimentarias ADD CONSTRAINT restriccion_usuario_fk FOREIGN KEY (registrado_por) REFERENCES user(id) ON DELETE SET NULL"
+      );
     }
   } finally {
     connection.release();
   }
 };
 
-const getSchemaVersion = async () => {
+/**
+ * Sprint 6 (schema v6): datos del evento médico en reportes_salud y registro
+ * diario de conducta independiente de los incidentes médicos.
+ * Idempotente y sin tocar filas existentes: las columnas nuevas son NULL, así
+ * que los reportes creados en v5 quedan sin clasificar (no se infiere su tipo).
+ */
+export const ensureSprint6Schema = async () => {
   const connection = await pool.getConnection();
+  try {
+    if (!(await hasColumn(connection, "reportes_salud", "tipo_evento"))) {
+      await connection.query(
+        "ALTER TABLE reportes_salud ADD COLUMN tipo_evento ENUM('accidente_medico', 'observacion_medica') NULL AFTER descripcion"
+      );
+    }
+    if (!(await hasColumn(connection, "reportes_salud", "hora_evento"))) {
+      await connection.query(
+        "ALTER TABLE reportes_salud ADD COLUMN hora_evento TIME NULL AFTER tipo_evento"
+      );
+    }
+    if (!(await hasColumn(connection, "reportes_salud", "lugar_evento"))) {
+      await connection.query(
+        "ALTER TABLE reportes_salud ADD COLUMN lugar_evento VARCHAR(150) NULL AFTER hora_evento"
+      );
+    }
+    if (!(await hasColumn(connection, "reportes_salud", "gravedad"))) {
+      await connection.query(
+        "ALTER TABLE reportes_salud ADD COLUMN gravedad ENUM('leve', 'moderada', 'grave') NULL AFTER lugar_evento"
+      );
+    }
+
+    // Conducta: un registro individual por evento. No pasa por reportes_salud
+    // ni por Enfermería; varios registros pueden existir el mismo día.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS reportes_conducta (
+        id INT NOT NULL AUTO_INCREMENT,
+        menor_id INT NOT NULL,
+        descripcion VARCHAR(500) NOT NULL,
+        hora_evento TIME NULL,
+        reportado_por VARCHAR(36) NULL,
+        fecha_reporte DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY conducta_menor_fecha_idx (menor_id, fecha_reporte),
+        KEY conducta_fecha_idx (fecha_reporte),
+        CONSTRAINT conducta_menor_fk
+          FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE CASCADE,
+        CONSTRAINT conducta_reporta_fk
+          FOREIGN KEY (reportado_por) REFERENCES user(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+  } finally {
+    connection.release();
+  }
+};
+
+/**
+ * Sprint 5 de la planeación (schema v7): bitácora diaria del encargado.
+ * Registra actividades y accidentes con fecha/hora del servidor y conserva
+ * el cierre del día para impedir modificaciones posteriores.
+ * Idempotente: crea tablas, columnas, índices y FKs si faltan.
+ */
+export const ensureBitacoraSchema = async () => {
+  const connection = await pool.getConnection();
+  try {
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS bitacora_registros (
+        id INT NOT NULL AUTO_INCREMENT,
+        grupo_id INT NOT NULL,
+        menor_id INT NULL,
+        tipo ENUM('actividad', 'accidente') NOT NULL,
+        tipo_actividad VARCHAR(40) NULL,
+        descripcion VARCHAR(500) NOT NULL,
+        accion_tomada VARCHAR(500) NULL,
+        evidencia VARCHAR(500) NULL,
+        notificacion_requerida TINYINT(1) NOT NULL DEFAULT 0,
+        notificado_a VARCHAR(150) NULL,
+        hora_evento TIME NULL,
+        fecha DATE NOT NULL,
+        hora_registro TIME NOT NULL,
+        encargado_user_id VARCHAR(36) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY bitacora_grupo_fecha_idx (grupo_id, fecha, hora_registro),
+        KEY bitacora_menor_fecha_idx (menor_id, fecha),
+        CONSTRAINT bitacora_grupo_fk
+          FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE,
+        CONSTRAINT bitacora_menor_fk
+          FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE SET NULL,
+        CONSTRAINT bitacora_usuario_fk
+          FOREIGN KEY (encargado_user_id) REFERENCES user(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS bitacora_cierres (
+        id INT NOT NULL AUTO_INCREMENT,
+        grupo_id INT NOT NULL,
+        fecha DATE NOT NULL,
+        cerrada_por VARCHAR(36) NULL,
+        hora_cierre TIME NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY bitacora_cierre_grupo_fecha_unique (grupo_id, fecha),
+        CONSTRAINT bitacora_cierre_grupo_fk
+          FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE,
+        CONSTRAINT bitacora_cierre_usuario_fk
+          FOREIGN KEY (cerrada_por) REFERENCES user(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+
+    if (!(await hasColumn(connection, "bitacora_registros", "notificado_a"))) {
+      await connection.query(
+        "ALTER TABLE bitacora_registros ADD COLUMN notificado_a VARCHAR(150) NULL AFTER notificacion_requerida"
+      );
+    }
+    if (!(await hasColumn(connection, "bitacora_registros", "encargado_user_id"))) {
+      await connection.query(
+        "ALTER TABLE bitacora_registros ADD COLUMN encargado_user_id VARCHAR(36) NULL"
+      );
+    }
+    if (!(await hasIndex(connection, "bitacora_registros", "bitacora_grupo_fecha_idx"))) {
+      await connection.query(
+        "ALTER TABLE bitacora_registros ADD KEY bitacora_grupo_fecha_idx (grupo_id, fecha, hora_registro)"
+      );
+    }
+    if (!(await hasIndex(connection, "bitacora_registros", "bitacora_menor_fecha_idx"))) {
+      await connection.query(
+        "ALTER TABLE bitacora_registros ADD KEY bitacora_menor_fecha_idx (menor_id, fecha)"
+      );
+    }
+    if (!(await hasConstraint(connection, "bitacora_registros", "bitacora_grupo_fk"))) {
+      await connection.query(
+        "ALTER TABLE bitacora_registros ADD CONSTRAINT bitacora_grupo_fk FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE"
+      );
+    }
+    if (!(await hasConstraint(connection, "bitacora_registros", "bitacora_menor_fk"))) {
+      await connection.query(
+        "ALTER TABLE bitacora_registros ADD CONSTRAINT bitacora_menor_fk FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE SET NULL"
+      );
+    }
+    if (!(await hasConstraint(connection, "bitacora_registros", "bitacora_usuario_fk"))) {
+      await connection.query(
+        "ALTER TABLE bitacora_registros ADD CONSTRAINT bitacora_usuario_fk FOREIGN KEY (encargado_user_id) REFERENCES user(id) ON DELETE SET NULL"
+      );
+    }
+    if (!(await hasIndex(connection, "bitacora_cierres", "bitacora_cierre_grupo_fecha_unique"))) {
+      await connection.query(
+        "ALTER TABLE bitacora_cierres ADD UNIQUE KEY bitacora_cierre_grupo_fecha_unique (grupo_id, fecha)"
+      );
+    }
+    if (!(await hasConstraint(connection, "bitacora_cierres", "bitacora_cierre_grupo_fk"))) {
+      await connection.query(
+        "ALTER TABLE bitacora_cierres ADD CONSTRAINT bitacora_cierre_grupo_fk FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE"
+      );
+    }
+    if (!(await hasConstraint(connection, "bitacora_cierres", "bitacora_cierre_usuario_fk"))) {
+      await connection.query(
+        "ALTER TABLE bitacora_cierres ADD CONSTRAINT bitacora_cierre_usuario_fk FOREIGN KEY (cerrada_por) REFERENCES user(id) ON DELETE SET NULL"
+      );
+    }
+  } finally {
+    connection.release();
+  }
+};
+
+/**
+ * Sprint 6 de la planeación (schema v8): control de accesos, entregas
+ * tardías, autorización por defecto con negación y actividades asignadas
+ * por la administración.
+ *
+ * Idempotente y no destructiva: solo agrega columnas y tablas nuevas. Las
+ * tablas existentes conservan sus filas y sus índices.
+ */
+export const ensureSprint6AccesosSchema = async () => {
+  const connection = await pool.getConnection();
+  try {
+    if (!(await hasColumn(connection, "user", "debe_cambiar_password"))) {
+      await connection.query(
+        "ALTER TABLE user ADD COLUMN debe_cambiar_password TINYINT(1) NOT NULL DEFAULT 0"
+      );
+    }
+    if (!(await hasColumn(connection, "menor", "foto"))) {
+      await connection.query(
+        "ALTER TABLE menor ADD COLUMN foto VARCHAR(255) NULL"
+      );
+    }
+
+    // Negación explícita de recolección. Sin fila vigente, el tutor está
+    // autorizado por defecto. La negación la registra un tutor principal o
+    // el área administrativa.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS restricciones_recoleccion (
+        id INT NOT NULL AUTO_INCREMENT,
+        menor_id INT NOT NULL,
+        tutor_id INT NOT NULL,
+        denegado_por_tutor_id INT NULL,
+        motivo VARCHAR(255) NULL,
+        fecha DATE NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY restriccion_menor_tutor_fecha_unique (menor_id, tutor_id, fecha),
+        KEY restriccion_fecha_idx (fecha),
+        CONSTRAINT recoleccion_menor_fk
+          FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE CASCADE,
+        CONSTRAINT restriccion_tutor_fk
+          FOREIGN KEY (tutor_id) REFERENCES tutores(id) ON DELETE CASCADE,
+        CONSTRAINT restriccion_denegado_por_fk
+          FOREIGN KEY (denegado_por_tutor_id) REFERENCES tutores(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+
+    // Salida real del menor. Una por menor y día.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS registros_entrega (
+        id INT NOT NULL AUTO_INCREMENT,
+        menor_id INT NOT NULL,
+        tutor_id INT NOT NULL,
+        fecha DATE NOT NULL,
+        hora_entrega TIME NOT NULL,
+        es_tardia TINYINT(1) NOT NULL DEFAULT 0,
+        registrado_por VARCHAR(36) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY entrega_menor_fecha_unique (menor_id, fecha),
+        KEY entrega_fecha_idx (fecha),
+        CONSTRAINT entrega_menor_fk
+          FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE CASCADE,
+        CONSTRAINT entrega_tutor_fk
+          FOREIGN KEY (tutor_id) REFERENCES tutores(id) ON DELETE CASCADE,
+        CONSTRAINT entrega_registra_fk
+          FOREIGN KEY (registrado_por) REFERENCES user(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+
+    // Reporte automático por entrega después de las 16:00. Al tercero se
+    // activa la alerta legal calculada en la consulta del dashboard.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS reportes_entrega_tardia (
+        id INT NOT NULL AUTO_INCREMENT,
+        menor_id INT NOT NULL,
+        tutor_id INT NOT NULL,
+        fecha DATE NOT NULL,
+        hora_entrega TIME NOT NULL,
+        motivo VARCHAR(255) NOT NULL,
+        reportado_por VARCHAR(36) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY reporte_tardio_menor_idx (menor_id, fecha),
+        KEY reporte_tardio_fecha_idx (fecha),
+        CONSTRAINT reporte_tardio_menor_fk
+          FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE CASCADE,
+        CONSTRAINT reporte_tardio_tutor_fk
+          FOREIGN KEY (tutor_id) REFERENCES tutores(id) ON DELETE CASCADE,
+        CONSTRAINT reporte_tardio_reporta_fk
+          FOREIGN KEY (reportado_por) REFERENCES user(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+
+    // Actividades que la administración carga cada día para cada grupo.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS actividades_asignadas (
+        id INT NOT NULL AUTO_INCREMENT,
+        grupo_id INT NOT NULL,
+        fecha DATE NOT NULL,
+        titulo VARCHAR(150) NOT NULL,
+        descripcion VARCHAR(500) NULL,
+        tipo_actividad VARCHAR(40) NOT NULL,
+        creado_por VARCHAR(36) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY actividad_grupo_fecha_idx (grupo_id, fecha),
+        CONSTRAINT actividad_grupo_fk
+          FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE,
+        CONSTRAINT actividad_crea_fk
+          FOREIGN KEY (creado_por) REFERENCES user(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+
+    // El encargado solo marca el resultado de la actividad asignada.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS actividades_resultados (
+        id INT NOT NULL AUTO_INCREMENT,
+        actividad_id INT NOT NULL,
+        grupo_id INT NOT NULL,
+        fecha DATE NOT NULL,
+        estado ENUM('realizada', 'parcial', 'no_realizada') NOT NULL,
+        nota VARCHAR(500) NULL,
+        registrado_por VARCHAR(36) NULL,
+        hora_registro TIME NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY resultado_actividad_unique (actividad_id),
+        KEY resultado_grupo_fecha_idx (grupo_id, fecha),
+        CONSTRAINT resultado_actividad_fk
+          FOREIGN KEY (actividad_id) REFERENCES actividades_asignadas(id) ON DELETE CASCADE,
+        CONSTRAINT resultado_grupo_fk
+          FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE,
+        CONSTRAINT resultado_registra_fk
+          FOREIGN KEY (registrado_por) REFERENCES user(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+
+    // Incidencias y negación de los menores durante una actividad.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS actividades_incidencias (
+        id INT NOT NULL AUTO_INCREMENT,
+        actividad_id INT NOT NULL,
+        menor_id INT NULL,
+        tipo ENUM('negacion', 'incidencia') NOT NULL,
+        nota VARCHAR(500) NOT NULL,
+        registrado_por VARCHAR(36) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY incidencia_actividad_idx (actividad_id),
+        KEY incidencia_menor_idx (menor_id),
+        CONSTRAINT incidencia_actividad_fk
+          FOREIGN KEY (actividad_id) REFERENCES actividades_asignadas(id) ON DELETE CASCADE,
+        CONSTRAINT incidencia_menor_fk
+          FOREIGN KEY (menor_id) REFERENCES menor(id) ON DELETE SET NULL,
+        CONSTRAINT incidencia_registra_fk
+          FOREIGN KEY (registrado_por) REFERENCES user(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB
+    `);
+  } finally {
+    connection.release();
+  }
+};
+
+const getSchemaVersion = async () => {  const connection = await pool.getConnection();
   try {
     await connection.query(`
       CREATE TABLE IF NOT EXISTS schema_version (
@@ -491,6 +922,44 @@ const setSchemaVersion = async (version) => {
 };
 
 /**
+ * Esquema v9: entrega a tercera persona, segundo factor de verificación y
+ * constancia de medicamentos pendientes aceptados en la salida.
+ */
+export const ensureEgresosSchema = async () => {
+  const connection = await pool.getConnection();
+  try {
+    for (const constraint of await hasConstraint(connection, "menor_tutor", "menor_tutor_parentesco_check")
+      ? ["menor_tutor_parentesco_check"]
+      : []) {
+      await connection.query(`ALTER TABLE menor_tutor DROP CHECK \`${constraint}\``);
+    }
+    await connection.query(`
+      ALTER TABLE menor_tutor ADD CONSTRAINT menor_tutor_parentesco_check
+      CHECK (tipo_parentesco IN ('padre','madre','abuelo','abuela','tio','tia','hermano','hermana','tutor_principal','tutor_adicional','otro'))
+    `).catch((error) => {
+      if (error.code !== "ER_DUP_CONSTRAINT_NAME") throw error;
+    });
+
+    const columnas = [
+      ["tercero_nombre", "VARCHAR(150) NULL"],
+      ["tercero_documento", "VARCHAR(50) NULL"],
+      ["tercero_parentesco", "VARCHAR(50) NULL"],
+      ["codigo_verificacion", "VARCHAR(10) NULL"],
+      ["medicamentos_pendientes_aceptados", "TINYINT(1) NOT NULL DEFAULT 0"],
+    ];
+    for (const [columna, definicion] of columnas) {
+      if (!(await hasColumn(connection, "registros_entrega", columna))) {
+        await connection.query(
+          `ALTER TABLE registros_entrega ADD COLUMN ${columna} ${definicion}`
+        );
+      }
+    }
+  } finally {
+    connection.release();
+  }
+};
+
+/**
  * Punto de entrada único del arranque.
  * Si la base ya está en SCHEMA_VERSION no consulta INFORMATION_SCHEMA:
  * solo lee una fila. Las migraciones se aplican una única vez.
@@ -505,6 +974,11 @@ export const ensureSchema = async () => {
   if (version < 2) await ensureSprint2Schema();
   if (version < 3) await ensureSprint3Schema();
   if (version < 4) await ensureSprint4Schema();
+  if (version < 5) await ensureSprint5Schema();
+  if (version < 6) await ensureSprint6Schema();
+  if (version < 7) await ensureBitacoraSchema();
+  if (version < 8) await ensureSprint6AccesosSchema();
+  if (version < 9) await ensureEgresosSchema();
 
   await setSchemaVersion(SCHEMA_VERSION);
   return { version: SCHEMA_VERSION, applied: true, previous: version };

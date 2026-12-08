@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Autorizaciones - TastyApp</title>
+    <%- include('../partials/head.ejs') -%>
+    <style>
+        .autorizaciones .avatar-menor { background-color: #f8f9fa; }
+        .autorizaciones .table td { vertical-align: middle; }
+    </style>
+</head>
+<body class="bg-light">
+<%- include('../partials/navbar.ejs') -%>
+<main id="contenido" class="container py-5 autorizaciones">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <p class="text-primary fw-semibold mb-1">Área administrativa</p>
+            <h1 class="fw-bold mb-1">Autorizaciones de recolección</h1>
+            <p class="text-muted mb-0">Fecha: <strong><%= fecha %></strong> · Límite de entrega: <strong><%= horaLimite %></strong></p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-primary align-self-center"><%= resumen.total %> menor<%= resumen.total === 1 ? '' : 'es' %></span>
+            <span class="badge bg-success align-self-center"><%= resumen.conTutores %> con tutores</span>
+            <span class="badge bg-warning text-dark align-self-center"><%= resumen.denegados %> negado<%= resumen.denegados === 1 ? '' : 's' %></span>
+            <% if (resumen.alertasLegales) { %>
+                <span class="badge bg-danger align-self-center"><%= resumen.alertasLegales %> alerta<%= resumen.alertasLegales === 1 ? '' : 's' %> legal<%= resumen.alertasLegales === 1 ? '' : 'es' %></span>
+            <% } %>
+        </div>
+    </div>
+
+    <div class="alert alert-info d-flex flex-wrap align-items-center gap-2">
+        <i class="bi bi-shield-check me-1" aria-hidden="true"></i>
+        <span>Todos los tutores/padres están autorizados a recoger por defecto. Solo una negación del día los bloquea. Las entregas después de las <%= horaLimite %> generan un reporte tardío; al <%= limiteReportes %>º se activa la alerta legal.</span>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <form class="row g-2 align-items-end" method="GET" action="/admin/autorizaciones">
+                <div class="col-12 col-md-6">
+                    <label class="form-label fw-semibold" for="filtroGrupo">Filtrar por grupo</label>
+                    <select class="form-select" id="filtroGrupo" name="grupo_id">
+                        <option value="">Todos los grupos</option>
+                        <% grupos.forEach((grupo) => { %>
+                            <option value="<%= grupo.id %>" <%= Number(grupoSeleccionado) === Number(grupo.id) ? 'selected' : '' %>>
+                                <%= grupo.clave %> · <%= grupo.nombre %>
+                            </option>
+                        <% }); %>
+                    </select>
+                </div>
+                <div class="col-12 col-md-auto">
+                    <button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filtrar</button>
+                    <a class="btn btn-outline-secondary" href="/admin/autorizaciones">Limpiar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <% if (!menores.length) { %>
+        <div class="alert alert-light border mb-0">No hay menores activos con los filtros seleccionados.</div>
+    <% } else { %>
+        <div class="card shadow-sm border-0">
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Autorizaciones de recolección por menor">
+                <table class="table align-middle mb-0">
+                    <caption class="visually-hidden">Autorizaciones de recolección por menor</caption>
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col">Menor</th>
+                            <th scope="col">Tutores autorizados</th>
+                            <th scope="col">Registrar recolección</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% menores.forEach((menor) => { %>
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <%- include('../partials/avatarMenor', { menor, tamano: 46 }) -%>
+                                        <div>
+                                            <div class="fw-semibold"><%= menor.nombre %></div>
+                                            <% if (menor.grupo_clave) { %>
+                                                <span class="badge bg-primary"><%= menor.grupo_clave %></span>
+                                                <span class="text-muted small"><%= menor.grupo_nombre %></span>
+                                            <% } else { %>
+                                                <span class="badge bg-secondary">Sin grupo</span>
+                                            <% } %>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <% if (!menor.tutores.length) { %>
+                                        <span class="text-muted small">El menor no tiene tutores relacionados.</span>
+                                    <% } else { %>
+                                        <ul class="list-unstyled mb-0">
+                                            <% menor.tutores.forEach((tutor) => { %>
+                                                <li class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                                    <span class="fw-semibold"><%= tutor.nombre %> <%= tutor.apellido_pat %> <%= tutor.apellido_mat %></span>
+                                                    <% if (tutor.es_principal) { %><span class="badge bg-info text-dark">Principal</span><% } %>
+                                                    <% if (tutor.denegada) { %>
+                                                        <span class="badge bg-danger">Negada hoy</span>
+                                                        <% if (tutor.motivo) { %><span class="text-muted small"><%= tutor.motivo %></span><% } %>
+                                                        <button type="button" class="btn btn-sm btn-outline-success js-recolectar-accion"
+                                                                data-accion="restablecer" data-menor="<%= menor.id %>" data-tutor="<%= tutor.id %>"
+                                                                aria-label="Restablecer la recolección de <%= tutor.nombre %>">Restablecer</button>
+                                                    <% } else { %>
+                                                        <span class="badge bg-success">Autorizado</span>
+                                                        <button type="button" class="btn btn-sm btn-outline-danger js-recolectar-accion"
+                                                                data-accion="denegar" data-menor="<%= menor.id %>" data-tutor="<%= tutor.id %>"
+                                                                aria-label="Negar la recolección de <%= tutor.nombre %>">Negar</button>
+                                                    <% } %>
+                                                </li>
+                                            <% }); %>
+                                        </ul>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <% const habilitados = menor.tutores.filter((tutor) => !tutor.denegada); %>
+                                    <% if (!habilitados.length) { %>
+                                        <span class="text-muted small">Sin tutores habilitados para hoy.</span>
+                                    <% } else { %>
+                                        <form class="recoleccion-form d-flex flex-wrap gap-2">
+                                            <input type="hidden" name="menor_id" value="<%= menor.id %>">
+                                            <select class="form-select" name="tutor_id" required aria-label="Tutor que recoge a <%= menor.nombre %>" style="max-width: 240px;">
+                                                <option value="">Seleccionar tutor</option>
+                                                <% habilitados.forEach((tutor) => { %>
+                                                    <option value="<%= tutor.id %>"><%= tutor.nombre %> <%= tutor.apellido_pat %></option>
+                                                <% }); %>
+                                            </select>
+                                            <input type="text" class="form-control" name="motivo" maxlength="255"
+                                                   placeholder="Nota (opcional)" aria-label="Nota de la entrega" style="max-width: 180px;">
+                                            <button class="btn btn-primary text-nowrap" type="submit">
+                                                <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Registrar entrega
+                                            </button>
+                                        </form>
+                                    <% } %>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <% if (resumen.sinTutores) { %>
+            <div class="alert alert-warning mt-3 mb-0" role="alert">
+                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                <%= resumen.sinTutores %> menor<%= resumen.sinTutores === 1 ? '' : 'es' %> sin tutores relacionados. Regístralos desde la ficha del menor.
+            </div>
+        <% } %>
+    <% } %>
+
+    <div class="row g-4 mt-1">
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white"><h2 class="h5 mb-0"><i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Entregas de hoy</h2></div>
+                <div class="table-responsive" tabindex="0" role="region" aria-label="Entregas registradas hoy">
+                    <table class="table align-middle mb-0">
+                        <caption class="visually-hidden">Entregas registradas el día de hoy</caption>
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Hora</th>
+                                <th scope="col">Menor</th>
+                                <th scope="col">Tutor</th>
+                                <th scope="col">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (!entregasHoy.length) { %>
+                                <tr><td colspan="4" class="text-center text-muted py-4">Aún no hay entregas registradas hoy.</td></tr>
+                            <% } else { %>
+                                <% entregasHoy.forEach((entrega) => { %>
+                                    <tr>
+                                        <td><%= entrega.hora %></td>
+                                        <td><%= entrega.menor %></td>
+                                        <td><%= entrega.tutor %></td>
+                                        <td>
+                                            <% if (Number(entrega.es_tardia) === 1) { %>
+                                                <span class="badge bg-danger">Tardía</span>
+                                            <% } else { %>
+                                                <span class="badge bg-success">En horario</span>
+                                            <% } %>
+                                        </td>
+                                    </tr>
+                                <% }); %>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white"><h2 class="h5 mb-0"><i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i>Reportes tardíos</h2></div>
+                <div class="table-responsive" tabindex="0" role="region" aria-label="Últimos reportes de entrega tardía">
+                    <table class="table align-middle mb-0">
+                        <caption class="visually-hidden">Últimos reportes de entrega tardía</caption>
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Fecha</th>
+                                <th scope="col">Menor</th>
+                                <th scope="col">Tutor</th>
+                                <th scope="col">Motivo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (!reportesTardios.length) { %>
+                                <tr><td colspan="4" class="text-center text-muted py-4">Sin reportes tardíos registrados.</td></tr>
+                            <% } else { %>
+                                <% reportesTardios.forEach((reporte) => { %>
+                                    <tr>
+                                        <td><%= reporte.fecha %> <%= reporte.hora %></td>
+                                        <td><%= reporte.menor %></td>
+                                        <td><%= reporte.tutor %></td>
+                                        <td class="text-muted small"><%= reporte.motivo %></td>
+                                    </tr>
+                                <% }); %>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+<%- include('../partials/footer.ejs') -%>
+<script>
+const enviarJson = async (url, datos) => {
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos)
+    });
+    return { response, result: await response.json().catch(() => ({})) };
+};
+
+document.querySelectorAll('.js-recolectar-accion').forEach((boton) => {
+    boton.addEventListener('click', async () => {
+        let motivo = null;
+        if (boton.dataset.accion === 'denegar') {
+            const entrada = await Swal.fire({
+                title: 'Negar la recolección',
+                input: 'text',
+                inputLabel: 'Motivo (opcional)',
+                inputAttributes: { maxlength: 255 },
+                showCancelButton: true,
+                confirmButtonText: 'Negar',
+                cancelButtonText: 'Cancelar'
+            });
+            if (!entrada.isConfirmed) return;
+            motivo = entrada.value || null;
+        }
+        boton.disabled = true;
+        try {
+            const url = boton.dataset.accion === 'denegar'
+                ? '/admin/autorizaciones/denegar'
+                : '/admin/autorizaciones/restablecer';
+            const { response, result } = await enviarJson(url, {
+                menor_id: boton.dataset.menor,
+                tutor_id: boton.dataset.tutor,
+                motivo
+            });
+            await Swal.fire(response.ok ? 'Listo' : 'Error', result.message || result.error || 'No se pudo completar la acción', response.ok ? 'success' : 'error');
+            if (response.ok) location.reload();
+        } catch (error) {
+            await Swal.fire('Error', 'No se pudo conectar con el servidor', 'error');
+        } finally {
+            boton.disabled = false;
+        }
+    });
+});
+
+document.querySelectorAll('.recoleccion-form').forEach((form) => {
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+            const { response, result } = await enviarJson('/admin/autorizaciones/entrega', Object.fromEntries(new FormData(form)));
+            const mensaje = result.mensaje || result.error || 'No se pudo registrar la entrega';
+            await Swal.fire(response.ok ? 'Entrega registrada' : 'Error', mensaje, result.alertaLegal ? 'warning' : (response.ok ? 'success' : 'error'));
+            if (response.ok) location.reload();
+        } catch (error) {
+            await Swal.fire('Error', 'No se pudo conectar con el servidor', 'error');
+        } finally {
+            button.disabled = false;
+        }
+    });
+});
+</script>
+</body>
+</html>

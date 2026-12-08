@@ -64,40 +64,26 @@ export const getSomatometrias = async (req, res) => {
 
         const ultimas = filasUltimas.map(decorarSomatometria);
 
-        const [filasHistorial] = await connection.query(`
-            SELECT s.id, s.menor_id, s.peso_kg, s.estatura_cm, s.observaciones,
-                   DATE_FORMAT(s.fecha, '%Y-%m-%d') AS fecha,
-                   CONCAT(m.nombre, ' ', m.apellido_pat, ' ', m.apellido_mat) AS menor,
-                   g.clave AS grupo_clave,
-                   u.name AS registrado_por_nombre
-            FROM somatometrias s
-            JOIN menor m ON m.id = s.menor_id
-            LEFT JOIN grupos g ON g.id = m.grupo_id
-            LEFT JOIN user u ON u.id = s.registrado_por
-            WHERE ${where}
-            ORDER BY s.fecha DESC, s.id DESC
-            LIMIT 50
-        `, params);
-
-        const historial = filasHistorial.map((fila) => ({
-            ...fila,
-            pesoTexto: formatearPeso(fila.peso_kg),
-            estaturaTexto: formatearEstatura(fila.estatura_cm),
-        }));
-
         const porMenor = new Map(ultimas.map((fila) => [Number(fila.menor_id), fila]));
         const pendientes = [];
         for (const menor of menores) {
             const fila = porMenor.get(Number(menor.id));
             if (!fila || fila.estado === "vencida") {
                 const dias = fila ? fila.dias : null;
+                const estado = fila ? fila.estado : "sin_registro";
                 pendientes.push({
                     id: menor.id,
                     nombre: menor.nombre,
                     grupo_clave: menor.grupo_clave ?? null,
+                    grupo_nombre: menor.grupo_nombre ?? null,
                     ultima_fecha: fila?.fecha ?? null,
                     dias,
                     diasTexto: formatearDias(dias),
+                    estado,
+                    estadoLabel: ETIQUETAS_SOMATOMETRIA[estado] ?? null,
+                    estadoBadge: BADGES_SOMATOMETRIA[estado] ?? "bg-secondary",
+                    pesoTexto: fila ? fila.pesoTexto : null,
+                    estaturaTexto: fila ? fila.estaturaTexto : null,
                 });
             }
         }
@@ -108,11 +94,37 @@ export const getSomatometrias = async (req, res) => {
             return (b.dias ?? 0) - (a.dias ?? 0);
         });
 
+        // Historial completo, solo de los menores que se muestran como pendientes.
+        // Se agrupa por menor para que la tarjeta de detalle no dependa de otra petición.
+        const historialPorMenor = {};
+        if (pendientes.length) {
+            const ids = pendientes.map((pendiente) => Number(pendiente.id));
+            const marcadores = ids.map(() => "?").join(", ");
+            const [filasHistorial] = await connection.query(`
+                SELECT s.id, s.menor_id, s.peso_kg, s.estatura_cm, s.observaciones,
+                       DATE_FORMAT(s.fecha, '%Y-%m-%d') AS fecha,
+                       u.name AS registrado_por_nombre
+                FROM somatometrias s
+                LEFT JOIN user u ON u.id = s.registrado_por
+                WHERE s.menor_id IN (${marcadores})
+                ORDER BY s.fecha DESC, s.id DESC
+            `, ids);
+
+            for (const fila of filasHistorial) {
+                const clave = String(fila.menor_id);
+                if (!historialPorMenor[clave]) historialPorMenor[clave] = [];
+                historialPorMenor[clave].push({
+                    ...fila,
+                    pesoTexto: formatearPeso(fila.peso_kg),
+                    estaturaTexto: formatearEstatura(fila.estatura_cm),
+                });
+            }
+        }
+
         res.render("enfermeria/somatometrias", {
             menores,
-            ultimas,
-            historial,
             pendientes,
+            historialPorMenor,
             contexto,
             grupo: contexto.grupo,
             hoy,

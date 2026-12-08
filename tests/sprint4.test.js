@@ -12,13 +12,16 @@ import {
     formatearDias,
     formatearPeso,
     formatearEstatura,
-    restriccionesDeGrupo,
     puedeReportarSintomas,
     puedeAtenderReportes,
     puedeRegistrarSomatometria,
     puedeRegistrarComedor,
     DIAS_ALERTA_SOMATOMETRIA,
 } from "../lib/sprint4.js";
+import {
+    validarRestriccionesAlimentarias,
+    MAX_RESTRICCIONES_ALIMENTARIAS,
+} from "../lib/restriccionesAlimentarias.js";
 
 test("el catálogo de síntomas no tiene claves repetidas", () => {
     const claves = SINTOMAS.map((sintoma) => sintoma.clave);
@@ -70,6 +73,23 @@ test("validarReporteSalud normaliza y recorta la descripción", () => {
     assert.equal(resultado.ok, true);
     assert.deepEqual(resultado.datos.sintomas, ["fiebre", "tos"]);
     assert.equal(resultado.datos.descripcion, "Fiebre desde la mañana");
+});
+
+test("validarReporteSalud acepta observación o accidente sin síntomas con descripción suficiente", () => {
+    const resultado = validarReporteSalud({
+        sintomas: [],
+        descripcion: "Se cayó en el patio y se raspó la rodilla",
+    });
+    assert.equal(resultado.ok, true);
+    assert.equal(resultado.errores.length, 0);
+    assert.deepEqual(resultado.datos.sintomas, []);
+    assert.equal(resultado.datos.descripcion, "Se cayó en el patio y se raspó la rodilla");
+});
+
+test("validarReporteSalud rechaza observación sin síntomas con descripción demasiado corta", () => {
+    const resultado = validarReporteSalud({ sintomas: [], descripcion: "abcd" });
+    assert.equal(resultado.ok, false);
+    assert.match(resultado.errores.join(" "), /al menos un síntoma/);
 });
 
 test("validarReporteSalud rechaza descripciones mayores a 500 caracteres", () => {
@@ -155,13 +175,64 @@ test("formateadores muestran unidades y textos claros", () => {
     assert.equal(formatearPeso(null), "—");
 });
 
-test("restriccionesDeGrupo devuelve copia de las restricciones del grupo", () => {
-    const restricciones = restriccionesDeGrupo("1a-2a");
-    assert.ok(restricciones.length >= 3);
-    assert.ok(restricciones.some((texto) => /frutos secos/i.test(texto)));
-    restricciones.push("mutación local");
-    assert.notEqual(restriccionesDeGrupo("1a-2a").length, restricciones.length);
-    assert.deepEqual(restriccionesDeGrupo("inexistente"), []);
+test("validarRestriccionesAlimentarias normaliza espacios y deduplica sin distinguir mayúsculas", () => {
+    const resultado = validarRestriccionesAlimentarias([
+        "  Frutos   secos ",
+        "frutos secos",
+        "Lactosa",
+    ]);
+    assert.equal(resultado.ok, true);
+    assert.equal(resultado.errores.length, 0);
+    assert.deepEqual(resultado.datos.restricciones, ["Frutos secos", "Lactosa"]);
+});
+
+test("validarRestriccionesAlimentarias acepta texto separado por renglones", () => {
+    const resultado = validarRestriccionesAlimentarias("Frutos secos\r\n  Lactosa  \n\nfrutos secos");
+    assert.equal(resultado.ok, true);
+    assert.deepEqual(resultado.datos.restricciones, ["Frutos secos", "Lactosa"]);
+});
+
+test("validarRestriccionesAlimentarias acepta una lista vacía", () => {
+    for (const valor of [[], "", "   ", null, undefined]) {
+        const resultado = validarRestriccionesAlimentarias(valor);
+        assert.equal(resultado.ok, true);
+        assert.deepEqual(resultado.datos.restricciones, []);
+    }
+});
+
+test("validarRestriccionesAlimentarias rechaza valores que no son texto", () => {
+    const enLista = validarRestriccionesAlimentarias(["Lactosa", 42, {}]);
+    assert.equal(enLista.ok, false);
+    assert.match(enLista.errores.join(" "), /debe ser texto/);
+    assert.deepEqual(enLista.datos.restricciones, ["Lactosa"]);
+
+    const noLista = validarRestriccionesAlimentarias(42);
+    assert.equal(noLista.ok, false);
+    assert.match(noLista.errores.join(" "), /texto o lista/);
+});
+
+test("validarRestriccionesAlimentarias rechaza restricciones demasiado largas", () => {
+    const resultado = validarRestriccionesAlimentarias(["Lactosa", "x".repeat(256)]);
+    assert.equal(resultado.ok, false);
+    assert.match(resultado.errores.join(" "), /255/);
+    assert.deepEqual(resultado.datos.restricciones, ["Lactosa"]);
+});
+
+test("validarRestriccionesAlimentarias limita la cantidad de entradas", () => {
+    assert.equal(MAX_RESTRICCIONES_ALIMENTARIAS, 20);
+
+    const justas = validarRestriccionesAlimentarias(
+        Array.from({ length: 20 }, (_, i) => `Restricción ${i + 1}`),
+    );
+    assert.equal(justas.ok, true);
+    assert.equal(justas.datos.restricciones.length, 20);
+
+    const excedidas = validarRestriccionesAlimentarias(
+        Array.from({ length: 21 }, (_, i) => `Restricción ${i + 1}`),
+    );
+    assert.equal(excedidas.ok, false);
+    assert.match(excedidas.errores.join(" "), /máximo 20/);
+    assert.equal(excedidas.datos.restricciones.length, 20);
 });
 
 test("los permisos del Sprint 4 coinciden con las rutas", () => {

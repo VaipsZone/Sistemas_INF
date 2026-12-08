@@ -11,10 +11,9 @@
 </head>
 <body class="bg-light">
 <%- include('../partials/navbar.ejs') -%>
-<main class="container py-5">
+<main id="contenido" class="container py-5">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div>
-            <p class="text-primary fw-semibold mb-1">Sprint 4 · Enfermería y comedor</p>
             <h1 class="fw-bold mb-1">Reportes de salud</h1>
             <p class="text-muted mb-0">Toma los reportes enviados por los encargados y registra la atención brindada.</p>
         </div>
@@ -34,6 +33,100 @@
         <div class="alert alert-warning">
             <i class="bi bi-exclamation-triangle me-1"></i>
             No tienes un grupo asignado. Un administrativo debe asignarte uno para ver estos reportes.
+        </div>
+    <% } %>
+
+    <% if (puedeCrear) { %>
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white">
+                <h2 class="h5 mb-0">Nueva incidencia</h2>
+                <p class="text-muted small mb-0">
+                    Registra un accidente u observación del día. También puedes marcar los síntomas observados.
+                </p>
+            </div>
+            <div class="card-body">
+                <% if (!menores.length) { %>
+                    <div class="alert alert-warning mb-0">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        No hay menores activos disponibles para reportar.
+                    </div>
+                <% } else { %>
+                    <form id="nuevaIncidenciaForm" novalidate>
+                        <div class="row g-3">
+                            <div class="col-md-5">
+                                <label class="form-label fw-semibold" for="incidenciaMenor">Menor</label>
+                                <select class="form-select" id="incidenciaMenor" name="menor_id" required>
+                                    <option value="">Selecciona un menor</option>
+                                    <% menores.forEach((menor) => { %>
+                                        <option value="<%= menor.id %>">
+                                            <%= menor.nombre %><%= menor.grupo_clave ? ` · ${menor.grupo_clave}` : '' %>
+                                        </option>
+                                    <% }); %>
+                                </select>
+                            </div>
+                            <div class="col-md-7">
+                                <label class="form-label fw-semibold">Síntomas (opcional)</label>
+                                <div class="row g-2">
+                                    <% sintomasCatalogo.forEach((sintoma) => { %>
+                                        <div class="col-sm-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox"
+                                                       name="sintomas" id="incidencia-sintoma-<%= sintoma.clave %>"
+                                                       value="<%= sintoma.clave %>">
+                                                <label class="form-check-label" for="incidencia-sintoma-<%= sintoma.clave %>">
+                                                    <%= sintoma.etiqueta %>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    <% }); %>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold" for="incidenciaTipoEvento">Tipo de evento</label>
+                                <select class="form-select" id="incidenciaTipoEvento" name="tipo_evento" required>
+                                    <option value="">Selecciona el tipo</option>
+                                    <% tiposEvento.forEach((tipo) => { %>
+                                        <option value="<%= tipo.clave %>"><%= tipo.etiqueta %></option>
+                                    <% }); %>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold" for="incidenciaHoraEvento">Hora del evento</label>
+                                <input type="time" class="form-control" id="incidenciaHoraEvento" name="hora_evento">
+                                <div class="form-text">Opcional.</div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold" for="incidenciaGravedad">Gravedad</label>
+                                <select class="form-select" id="incidenciaGravedad" name="gravedad">
+                                    <option value="">Sin especificar</option>
+                                    <% gravedades.forEach((gravedad) => { %>
+                                        <option value="<%= gravedad.clave %>"><%= gravedad.etiqueta %></option>
+                                    <% }); %>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold" for="incidenciaLugar">Lugar</label>
+                                <input type="text" class="form-control" id="incidenciaLugar" name="lugar_evento" maxlength="150"
+                                       placeholder="Ej. patio, salón, baño (opcional)">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold" for="incidenciaDescripcion">Descripción</label>
+                                <textarea class="form-control" id="incidenciaDescripcion" name="descripcion"
+                                          rows="3" maxlength="500"
+                                          placeholder="Describe el accidente u observación (mínimo 5 caracteres si no marcas síntomas)"></textarea>
+                                <div class="form-text">
+                                    Obligatoria (mínimo 5 caracteres) cuando no marcas síntomas o cuando marcas «Otro».
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end mt-3">
+                            <button type="submit" class="btn btn-danger">
+                                <i class="bi bi-send me-1"></i>Enviar a Enfermería
+                            </button>
+                        </div>
+                    </form>
+                <% } %>
+            </div>
         </div>
     <% } %>
 
@@ -81,16 +174,17 @@
             </div>
             <span class="badge bg-secondary"><%= reportes.length %> registro<%= reportes.length === 1 ? '' : 's' %></span>
         </div>
-        <div class="table-responsive">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Reportes de salud registrados">
             <table class="table table-hover align-middle mb-0">
+                <caption class="visually-hidden">Reportes de salud registrados</caption>
                 <thead class="table-light">
                     <tr>
-                        <th>Menor</th>
-                        <th>Síntomas / descripción</th>
-                        <th>Reportó</th>
-                        <th>Fechas</th>
-                        <th>Estado</th>
-                        <th class="text-end">Acción</th>
+                        <th scope="col">Menor</th>
+                        <th scope="col">Síntomas / descripción</th>
+                        <th scope="col">Reportó</th>
+                        <th scope="col">Fechas</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="text-end">Acción</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -115,6 +209,10 @@
                         </td>
                         <td>
                             <div class="small fw-semibold"><%= reporte.sintomasTexto || '—' %></div>
+                            <div class="small text-muted">
+                                <%= reporte.tipoEventoLabel %><% if (reporte.lugar_evento) { %> · <%= reporte.lugar_evento %><% } %><% if (reporte.hora_evento) { %> · <%= reporte.hora_evento %><% } %>
+                                <% if (reporte.gravedad) { %><span class="badge <%= reporte.gravedadBadge %> ms-1"><%= reporte.gravedadLabel %></span><% } %>
+                            </div>
                             <% if (reporte.descripcion) { %>
                                 <div class="small text-muted"><%= reporte.descripcion %></div>
                             <% } %>
@@ -177,6 +275,78 @@
             body: body ? JSON.stringify(body) : undefined,
         });
         return response.json();
+    }
+
+    const nuevaIncidenciaForm = document.getElementById('nuevaIncidenciaForm');
+    if (nuevaIncidenciaForm) {
+        nuevaIncidenciaForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+
+            const menorId = nuevaIncidenciaForm.querySelector('select[name="menor_id"]').value;
+            const sintomas = Array.from(
+                nuevaIncidenciaForm.querySelectorAll('input[name="sintomas"]:checked')
+            ).map((input) => input.value);
+            const descripcion = nuevaIncidenciaForm
+                .querySelector('textarea[name="descripcion"]')
+                .value.trim();
+            const tipoEvento = nuevaIncidenciaForm.querySelector('select[name="tipo_evento"]').value;
+            const horaEvento = nuevaIncidenciaForm.querySelector('input[name="hora_evento"]').value;
+            const gravedad = nuevaIncidenciaForm.querySelector('select[name="gravedad"]').value;
+            const lugarEvento = nuevaIncidenciaForm.querySelector('input[name="lugar_evento"]').value.trim();
+
+            if (!menorId) {
+                await Swal.fire('Falta el menor', 'Selecciona el menor al que corresponde la incidencia.', 'warning');
+                return;
+            }
+            if (!tipoEvento) {
+                await Swal.fire('Falta el tipo', 'Indica si es un accidente médico u observación médica.', 'warning');
+                return;
+            }
+            if (lugarEvento.length > 150) {
+                await Swal.fire('Lugar demasiado largo', 'El lugar no puede superar 150 caracteres.', 'warning');
+                return;
+            }
+            if (!sintomas.length && descripcion.length < 5) {
+                await Swal.fire(
+                    'Faltan datos',
+                    'Marca al menos un síntoma o describe el accidente u observación (mínimo 5 caracteres).',
+                    'warning'
+                );
+                return;
+            }
+            if (sintomas.includes('otro') && descripcion.length < 5) {
+                await Swal.fire(
+                    'Falta la descripción',
+                    'Describe el síntoma marcado como «Otro» (mínimo 5 caracteres).',
+                    'warning'
+                );
+                return;
+            }
+
+            const submitButton = nuevaIncidenciaForm.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+            try {
+                const result = await enviarAccion('/reportes-salud', {
+                    menor_id: Number(menorId),
+                    sintomas,
+                    descripcion,
+                    tipo_evento: tipoEvento,
+                    hora_evento: horaEvento,
+                    lugar_evento: lugarEvento,
+                    gravedad,
+                });
+                await Swal.fire(
+                    result.success ? 'Reporte enviado' : 'No se pudo enviar',
+                    result.message || result.error || '',
+                    result.success ? 'success' : 'error'
+                );
+                if (result.success) window.location.reload();
+            } catch (error) {
+                await Swal.fire('Error', 'No se pudo conectar con el servidor.', 'error');
+            } finally {
+                submitButton.disabled = false;
+            }
+        });
     }
 
     document.querySelectorAll('.btn-atender').forEach((button) => {

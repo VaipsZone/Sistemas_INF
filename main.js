@@ -29,6 +29,11 @@ app.use(morgan('dev'));
 // DECODIFICADOR DE BODY
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+// Sprint 6: el registro público está deshabilitado. Las cuentas solo las crea
+// la administración mediante auth.api.signUpEmail (uso interno del servidor).
+app.all('/api/auth/sign-up/{*any}', (req, res) => {
+  res.status(403).json({ error: 'El registro público está deshabilitado. Solicita tu cuenta a la administración.' });
+});
 // MANEJADOR DE BETTER-AUTH
 app.all('/api/auth/{*any}', toNodeHandler(auth));
 // ENRUTADOR

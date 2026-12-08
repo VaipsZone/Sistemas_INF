@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Actividades del día - TastyApp</title>
+    <%- include('../partials/head.ejs') -%>
+</head>
+<body class="bg-light">
+<%- include('../partials/navbar.ejs') -%>
+<main id="contenido" class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <p class="text-primary fw-semibold mb-1">Panel del encargado</p>
+            <h1 class="fw-bold mb-1">Actividades asignadas</h1>
+            <p class="text-muted mb-0">
+                Día: <strong><%= fecha %></strong>
+                <% if (grupo) { %>· Grupo: <strong><%= grupo.clave %> - <%= grupo.nombre %></strong><% } %>
+            </p>
+        </div>
+        <a href="/encargado/grupo" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a mi grupo
+        </a>
+    </div>
+
+    <div id="mensajes" role="status" aria-live="polite" class="mb-3"></div>
+
+    <div class="alert alert-info d-flex align-items-start gap-2" role="note">
+        <i class="bi bi-info-circle mt-1" aria-hidden="true"></i>
+        <div>
+            La administración carga cada día las actividades a realizar con los niños.
+            Tu tarea es marcar el resultado de cada una y anotar las incidencias o la
+            negación de los menores. No se crean actividades desde este panel.
+        </div>
+    </div>
+
+    <% if (!grupo) { %>
+        <div class="alert alert-warning" role="alert">
+            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+            No tienes un grupo asignado. Un administrativo debe asignarte uno para ver las actividades.
+        </div>
+    <% } else if (!actividades.length) { %>
+        <div class="card shadow-sm border-0">
+            <div class="card-body text-center text-muted py-5">
+                <i class="bi bi-clipboard-x fs-1 d-block mb-2" aria-hidden="true"></i>
+                Todavía no hay actividades asignadas para hoy.
+            </div>
+        </div>
+    <% } else { %>
+        <div class="row g-4">
+            <% actividades.forEach((actividad) => { %>
+                <div class="col-12">
+                    <div class="card shadow-sm border-0">
+                        <div class="card-header bg-white d-flex flex-wrap align-items-center gap-2">
+                            <h2 class="h5 mb-0"><%= actividad.titulo %></h2>
+                            <span class="badge bg-secondary"><%= actividad.tipoActividadLabel %></span>
+                            <span class="badge <%= actividad.estadoBadge %> ms-auto"><%= actividad.estadoLabel %></span>
+                        </div>
+                        <div class="card-body">
+                            <% if (actividad.descripcion) { %>
+                                <p class="mb-3" style="white-space: pre-line;"><%= actividad.descripcion %></p>
+                            <% } %>
+
+                            <% if (actividad.nota) { %>
+                                <p class="text-muted small mb-3">
+                                    <i class="bi bi-chat-left-text me-1" aria-hidden="true"></i>
+                                    Nota registrada<%= actividad.registrado_por_nombre ? ' por ' + actividad.registrado_por_nombre : '' %>:
+                                    <span style="white-space: pre-line;"><%= actividad.nota %></span>
+                                    <% if (actividad.hora_resultado) { %>· <%= actividad.hora_resultado %><% } %>
+                                </p>
+                            <% } %>
+
+                            <div class="row g-3">
+                                <div class="col-12 col-lg-6">
+                                    <% if (actividad.resultadoBloqueado) { %>
+                                        <div class="alert alert-info py-2 small" role="status">
+                                            Resultado registrado como <strong><%= actividad.estadoLabel %></strong>. Ya no se puede cambiar; puedes agregar incidencias o negaciones.
+                                        </div>
+                                    <% } else { %>
+                                        <form class="border rounded p-3 h-100 js-resultado" data-id="<%= actividad.id %>">
+                                            <h3 class="h6">Resultado de la actividad</h3>
+                                            <div class="mb-2">
+                                                <label class="form-label" for="estado-<%= actividad.id %>">¿Cómo resultó?</label>
+                                                <select class="form-select" id="estado-<%= actividad.id %>" name="estado" required>
+                                                    <option value="">Seleccionar</option>
+                                                    <% estados.forEach((estado) => { %>
+                                                        <option value="<%= estado.clave %>" <%= actividad.estadoActual === estado.clave ? 'selected' : '' %>><%= estado.etiqueta %></option>
+                                                    <% }); %>
+                                                </select>
+                                            </div>
+                                            <div class="mb-2">
+                                                <label class="form-label" for="nota-<%= actividad.id %>">Nota (obligatoria si no se realizó completa)</label>
+                                                <textarea class="form-control" id="nota-<%= actividad.id %>" name="nota" rows="2" maxlength="500"></textarea>
+                                            </div>
+                                            <button class="btn btn-primary w-100" type="submit">
+                                                <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Guardar resultado
+                                            </button>
+                                        </form>
+                                    <% } %>
+                                </div>
+
+                                <div class="col-12 col-lg-6">
+                                    <div class="border rounded p-3 h-100">
+                                        <h3 class="h6">Incidencias y negación</h3>
+                                        <% if (actividad.incidencias.length) { %>
+                                            <ul class="list-unstyled small mb-3">
+                                                <% actividad.incidencias.forEach((incidencia) => { %>
+                                                    <li class="mb-1">
+                                                        <span class="badge <%= incidencia.tipoBadge %>"><%= incidencia.tipoLabel %></span>
+                                                        <% if (incidencia.menor) { %><span class="fw-semibold"><%= incidencia.menor %></span><% } %>
+                                                        <span class="text-muted">· <%= incidencia.hora %></span>
+                                                        <div style="white-space: pre-line;"><%= incidencia.nota %></div>
+                                                    </li>
+                                                <% }); %>
+                                            </ul>
+                                        <% } else { %>
+                                            <p class="text-muted small">Sin incidencias registradas.</p>
+                                        <% } %>
+
+                                        <form class="js-incidencia" data-id="<%= actividad.id %>">
+                                            <div class="mb-2">
+                                                <label class="form-label" for="tipoInc-<%= actividad.id %>">Tipo</label>
+                                                <select class="form-select" id="tipoInc-<%= actividad.id %>" name="tipo" required>
+                                                    <option value="">Seleccionar</option>
+                                                    <% tiposIncidencia.forEach((tipo) => { %>
+                                                        <option value="<%= tipo.clave %>"><%= tipo.etiqueta %></option>
+                                                    <% }); %>
+                                                </select>
+                                            </div>
+                                            <div class="mb-2">
+                                                <label class="form-label" for="menorInc-<%= actividad.id %>">Menor (opcional)</label>
+                                                <select class="form-select" id="menorInc-<%= actividad.id %>" name="menor_id">
+                                                    <option value="">Aplica a todo el grupo</option>
+                                                    <% menores.forEach((menor) => { %>
+                                                        <option value="<%= menor.id %>"><%= menor.nombre %></option>
+                                                    <% }); %>
+                                                </select>
+                                            </div>
+                                            <div class="mb-2">
+                                                <label class="form-label" for="notaInc-<%= actividad.id %>">Descripción</label>
+                                                <textarea class="form-control" id="notaInc-<%= actividad.id %>" name="nota" rows="2" maxlength="500" minlength="5" required></textarea>
+                                            </div>
+                                            <button class="btn btn-outline-danger w-100" type="submit">
+                                                <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Registrar incidencia
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <% }); %>
+        </div>
+    <% } %>
+</main>
+<%- include('../partials/footer.ejs') -%>
+<script>
+const mensajes = document.getElementById('mensajes');
+
+const mostrarMensaje = (texto, tipo) => {
+    if (!mensajes) return;
+    mensajes.innerHTML = '<div class="alert alert-' + tipo + ' mb-0" role="alert"></div>';
+    mensajes.firstChild.textContent = texto;
+};
+
+const enviar = async (form, url, metodo = 'POST') => {
+    const boton = form.querySelector('button[type="submit"]');
+    if (boton) boton.disabled = true;
+    try {
+        const datos = Object.fromEntries(new FormData(form));
+        const response = await fetch(url, {
+            method: metodo,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(datos)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.ok) {
+            mostrarMensaje(result.message || 'Guardado correctamente.', 'success');
+            setTimeout(() => location.reload(), 700);
+        } else {
+            mostrarMensaje(result.error || 'No se pudo guardar.', 'danger');
+        }
+    } catch (error) {
+        mostrarMensaje('No se pudo conectar con el servidor.', 'danger');
+    } finally {
+        if (boton) boton.disabled = false;
+    }
+};
+
+document.querySelectorAll('.js-resultado').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        enviar(form, '/encargado/actividades/' + form.dataset.id + '/resultado');
+    });
+});
+
+document.querySelectorAll('.js-incidencia').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        enviar(form, '/encargado/actividades/' + form.dataset.id + '/incidencia');
+    });
+});
+</script>
+</body>
+</html>

@@ -10,10 +10,9 @@
 </head>
 <body class="bg-light">
 <%- include('../partials/navbar.ejs') -%>
-<main class="container py-5">
+<main id="contenido" class="container py-5">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div>
-            <p class="text-primary fw-semibold mb-1">Sprint 3 · Enfermería y recepción</p>
             <h1 class="fw-bold mb-1">Medicamentos diarios</h1>
             <p class="text-muted mb-0">Un medicamento solo es válido para el día en que se registra y debe devolverse al tutor.</p>
         </div>
@@ -46,7 +45,7 @@
                 <% pendientesAnteriores.forEach((medicamento) => { %>
                     <li>
                         <strong><%= medicamento.menor %></strong> · <%= medicamento.medicamento %> ·
-                        <%= medicamento.dosis %> · <%= medicamento.horario %> · fecha <%= medicamento.fecha_valida %>
+                        <%= medicamento.dosis %> · hora de administración <%= medicamento.horario %> · fecha <%= medicamento.fecha_valida %>
                     </li>
                 <% }); %>
             </ul>
@@ -84,8 +83,16 @@
                                 <input class="form-control" name="dosis" id="medicamentoDosis" maxlength="80" required placeholder="Ej. 5 ml">
                             </div>
                             <div class="col-sm-5">
-                                <label class="form-label" for="medicamentoHorario">Horario</label>
-                                <input type="time" class="form-control" name="horario" id="medicamentoHorario" required>
+                                <label class="form-label" for="medicamentoHorario">
+                                    Hora de administración
+                                    <span class="text-danger" aria-hidden="true">*</span>
+                                    <span class="visually-hidden">(obligatorio)</span>
+                                </label>
+                                <input type="time" class="form-control" name="horario" id="medicamentoHorario"
+                                       required aria-required="true" aria-describedby="medicamentoHorarioAyuda">
+                                <div class="form-text" id="medicamentoHorarioAyuda">
+                                    Hora prescrita o indicada para administrar la dosis (formato HH:MM, 24 horas).
+                                </div>
                             </div>
                         </div>
                         <button type="submit" class="btn btn-primary w-100 mt-4">Registrar medicamento</button>
@@ -103,16 +110,17 @@
                     </div>
                     <span class="badge bg-secondary"><%= medicamentosHoy.length %> registro<%= medicamentosHoy.length === 1 ? '' : 's' %></span>
                 </div>
-                <div class="table-responsive">
+                <div class="table-responsive" tabindex="0" role="region" aria-label="Medicamentos registrados hoy">
                     <table class="table table-hover align-middle mb-0">
+                        <caption class="visually-hidden">Medicamentos registrados hoy</caption>
                         <thead class="table-light">
                             <tr>
-                                <th>Menor</th>
-                                <th>Medicamento</th>
-                                <th>Dosis / hora</th>
-                                <th>Registró</th>
-                                <th>Devolución</th>
-                                <th class="text-end">Acción</th>
+                                <th scope="col">Menor</th>
+                                <th scope="col">Medicamento</th>
+                                <th scope="col">Dosis / hora de administración</th>
+                                <th scope="col">Registró</th>
+                                <th scope="col">Devolución</th>
+                                <th scope="col" class="text-end">Acción</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -130,7 +138,10 @@
                                 <td><%= medicamento.medicamento %></td>
                                 <td>
                                     <div><%= medicamento.dosis %></div>
-                                    <span class="badge bg-light text-dark border"><i class="bi bi-clock me-1"></i><%= medicamento.horario %></span>
+                                    <span class="badge bg-light text-dark border" title="Hora de administración">
+                                        <i class="bi bi-clock me-1" aria-hidden="true"></i>
+                                        <span class="visually-hidden">Hora de administración:</span><%= medicamento.horario %>
+                                    </span>
                                 </td>
                                 <td class="small"><%= medicamento.registrado_por_nombre || '—' %></td>
                                 <td>
@@ -168,16 +179,17 @@
             <h2 class="h5 mb-0">Últimos 7 días</h2>
             <p class="text-muted small mb-0">Los registros de días anteriores son de solo lectura.</p>
         </div>
-        <div class="table-responsive">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Historial de medicamentos de los últimos 7 días">
             <table class="table table-sm align-middle mb-0">
+                <caption class="visually-hidden">Historial de medicamentos de los últimos 7 días</caption>
                 <thead class="table-light">
                     <tr>
-                        <th>Fecha</th>
-                        <th>Menor</th>
-                        <th>Medicamento</th>
-                        <th>Dosis / hora</th>
-                        <th>Registró</th>
-                        <th>Estado</th>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Menor</th>
+                        <th scope="col">Medicamento</th>
+                        <th scope="col">Dosis / hora de administración</th>
+                        <th scope="col">Registró</th>
+                        <th scope="col">Estado</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -196,7 +208,7 @@
                             <div class="small text-muted"><%= medicamento.grupo_clave || 'Sin grupo' %></div>
                         </td>
                         <td><%= medicamento.medicamento %></td>
-                        <td><%= medicamento.dosis %> · <%= medicamento.horario %></td>
+                        <td><%= medicamento.dosis %> · <span class="text-nowrap">hora de administración <%= medicamento.horario %></span></td>
                         <td class="small"><%= medicamento.registrado_por_nombre || '—' %></td>
                         <td>
                             <% if (Number(medicamento.devuelto) === 1) { %>

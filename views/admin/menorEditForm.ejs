@@ -6,17 +6,17 @@
 </head>
 <body class="bg-light">
 <%- include('../partials/navbar.ejs') -%>
-<main class="container py-5">
+<main id="contenido" class="container py-5">
     <div class="mb-4"><a href="/admin/menores" class="text-decoration-none">&larr; Volver a menores</a><h1 class="fw-bold mt-2">Editar menor</h1></div>
     <form id="minorEditForm" class="card shadow-sm border-0 p-4">
         <h5>Datos del menor</h5>
         <div class="row g-3">
-            <div class="col-md-4"><label class="form-label">Nombre</label><input class="form-control" name="nombre" value="<%= menor.nombre %>" required></div>
-            <div class="col-md-4"><label class="form-label">Apellido paterno</label><input class="form-control" name="apellido_pat" value="<%= menor.apellido_pat %>" required></div>
-            <div class="col-md-4"><label class="form-label">Apellido materno</label><input class="form-control" name="apellido_mat" value="<%= menor.apellido_mat %>" required></div>
-            <div class="col-md-4"><label class="form-label">CURP</label><input class="form-control" name="curp" value="<%= menor.curp %>" minlength="18" maxlength="18" required></div>
-            <div class="col-md-4"><label class="form-label">Fecha de nacimiento</label><input type="date" class="form-control" name="fecha_nacimiento" value="<%= menor.fecha_nacimiento %>" required></div>
-            <div class="col-md-4"><label class="form-label">Familia</label><input class="form-control" name="familia" value="<%= menor.familia %>" required></div>
+            <div class="col-md-4"><label class="form-label" for="menorNombre">Nombre</label><input class="form-control" id="menorNombre" name="nombre" value="<%= menor.nombre %>" required></div>
+            <div class="col-md-4"><label class="form-label" for="menorApellidoPat">Apellido paterno</label><input class="form-control" id="menorApellidoPat" name="apellido_pat" value="<%= menor.apellido_pat %>" required></div>
+            <div class="col-md-4"><label class="form-label" for="menorApellidoMat">Apellido materno</label><input class="form-control" id="menorApellidoMat" name="apellido_mat" value="<%= menor.apellido_mat %>" required></div>
+            <div class="col-md-4"><label class="form-label" for="menorCurp">CURP</label><input class="form-control" id="menorCurp" name="curp" value="<%= menor.curp %>" minlength="18" maxlength="18" required></div>
+            <div class="col-md-4"><label class="form-label" for="menorFechaNacimiento">Fecha de nacimiento</label><input type="date" class="form-control" id="menorFechaNacimiento" name="fecha_nacimiento" value="<%= menor.fecha_nacimiento %>" required></div>
+            <div class="col-md-4"><label class="form-label" for="menorFamilia">Familia</label><input class="form-control" id="menorFamilia" name="familia" value="<%= menor.familia %>" required></div>
         </div>
         <div class="alert alert-light border mt-3 mb-0 small">
             Grupo actual: <strong><%= menor.grupo_clave || 'Sin grupo' %></strong>.
@@ -31,13 +31,13 @@
                     <legend class="float-none w-auto px-2 fs-6">Tutor <%= index + 1 %></legend>
                     <input type="hidden" name="tutores[<%= index %>][id]" value="<%= tutor.id %>">
                     <div class="row g-3">
-                        <div class="col-md-4"><input class="form-control" name="tutores[<%= index %>][nombre]" value="<%= tutor.nombre %>" placeholder="Nombre" required></div>
-                        <div class="col-md-4"><input class="form-control" name="tutores[<%= index %>][apellido_pat]" value="<%= tutor.apellido_pat %>" placeholder="Apellido paterno" required></div>
-                        <div class="col-md-4"><input class="form-control" name="tutores[<%= index %>][apellido_mat]" value="<%= tutor.apellido_mat %>" placeholder="Apellido materno" required></div>
-                        <div class="col-md-4"><input class="form-control" name="tutores[<%= index %>][curp]" value="<%= tutor.curp %>" minlength="18" maxlength="18" placeholder="CURP" required></div>
-                        <div class="col-md-4"><input class="form-control" name="tutores[<%= index %>][telefono]" value="<%= tutor.telefono %>" placeholder="Teléfono" required></div>
-                        <div class="col-md-4"><input type="email" class="form-control" name="tutores[<%= index %>][email]" value="<%= tutor.email %>" placeholder="Email" required></div>
-                        <div class="col-md-8"><select class="form-select" name="tutores[<%= index %>][tipo_parentesco]">
+                        <div class="col-md-4"><input class="form-control" name="tutores[<%= index %>][nombre]" value="<%= tutor.nombre %>" placeholder="Nombre" aria-label="Nombre del tutor" required></div>
+                        <div class="col-md-4"><input class="form-control" name="tutores[<%= index %>][apellido_pat]" value="<%= tutor.apellido_pat %>" placeholder="Apellido paterno" aria-label="Apellido paterno del tutor" required></div>
+                        <div class="col-md-4"><input class="form-control" name="tutores[<%= index %>][apellido_mat]" value="<%= tutor.apellido_mat %>" placeholder="Apellido materno" aria-label="Apellido materno del tutor" required></div>
+                        <div class="col-md-4"><input class="form-control" name="tutores[<%= index %>][curp]" value="<%= tutor.curp %>" minlength="18" maxlength="18" placeholder="CURP" aria-label="CURP del tutor" required></div>
+                        <div class="col-md-4"><input class="form-control" name="tutores[<%= index %>][telefono]" value="<%= tutor.telefono %>" placeholder="Teléfono" aria-label="Teléfono del tutor" required></div>
+                        <div class="col-md-4"><input type="email" class="form-control" name="tutores[<%= index %>][email]" value="<%= tutor.email %>" placeholder="Email" aria-label="Correo electrónico del tutor" required></div>
+                        <div class="col-md-8"><select class="form-select" name="tutores[<%= index %>][tipo_parentesco]" aria-label="Parentesco del tutor">
                             <option value="padre" <%= tutor.tipo_parentesco === 'padre' ? 'selected' : '' %>>Padre</option>
                             <option value="madre" <%= tutor.tipo_parentesco === 'madre' ? 'selected' : '' %>>Madre</option>
                             <option value="tutor_principal" <%= tutor.tipo_parentesco === 'tutor_principal' ? 'selected' : '' %>>Tutor principal</option>
@@ -61,13 +61,13 @@
         const item = document.createElement('fieldset');
         item.className = 'border rounded p-3 mt-3 tutor-item';
         item.innerHTML = `<legend class="float-none w-auto px-2 fs-6">Nuevo tutor</legend><div class="row g-3">
-            <div class="col-md-4"><input class="form-control" name="tutores[${index}][nombre]" placeholder="Nombre" required></div>
-            <div class="col-md-4"><input class="form-control" name="tutores[${index}][apellido_pat]" placeholder="Apellido paterno" required></div>
-            <div class="col-md-4"><input class="form-control" name="tutores[${index}][apellido_mat]" placeholder="Apellido materno" required></div>
-            <div class="col-md-4"><input class="form-control" name="tutores[${index}][curp]" minlength="18" maxlength="18" placeholder="CURP" required></div>
-            <div class="col-md-4"><input class="form-control" name="tutores[${index}][telefono]" placeholder="Teléfono" required></div>
-            <div class="col-md-4"><input type="email" class="form-control" name="tutores[${index}][email]" placeholder="Email" required></div>
-            <div class="col-md-8"><select class="form-select" name="tutores[${index}][tipo_parentesco]"><option value="tutor_adicional">Tutor adicional</option><option value="padre">Padre</option><option value="madre">Madre</option><option value="tutor_principal">Tutor principal</option></select></div>
+            <div class="col-md-4"><input class="form-control" name="tutores[${index}][nombre]" placeholder="Nombre" aria-label="Nombre del tutor" required></div>
+            <div class="col-md-4"><input class="form-control" name="tutores[${index}][apellido_pat]" placeholder="Apellido paterno" aria-label="Apellido paterno del tutor" required></div>
+            <div class="col-md-4"><input class="form-control" name="tutores[${index}][apellido_mat]" placeholder="Apellido materno" aria-label="Apellido materno del tutor" required></div>
+            <div class="col-md-4"><input class="form-control" name="tutores[${index}][curp]" minlength="18" maxlength="18" placeholder="CURP" aria-label="CURP del tutor" required></div>
+            <div class="col-md-4"><input class="form-control" name="tutores[${index}][telefono]" placeholder="Teléfono" aria-label="Teléfono del tutor" required></div>
+            <div class="col-md-4"><input type="email" class="form-control" name="tutores[${index}][email]" placeholder="Email" aria-label="Correo electrónico del tutor" required></div>
+            <div class="col-md-8"><select class="form-select" name="tutores[${index}][tipo_parentesco]" aria-label="Parentesco del tutor"><option value="tutor_adicional">Tutor adicional</option><option value="padre">Padre</option><option value="madre">Madre</option><option value="tutor_principal">Tutor principal</option></select></div>
             <div class="col-md-4"><button type="button" class="btn btn-outline-danger remove-tutor">Quitar tutor</button></div></div>`;
         tutors.appendChild(item);
     };

@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <title>Bitácora del día - TastyApp</title>
+    <%- include('../partials/head.ejs') -%>
+    <style>
+        .bitacora .avatar-menor { background-color: #f8f9fa; }
+        .timeline { position: relative; padding-left: 1.9rem; }
+        .timeline::before {
+            content: "";
+            position: absolute;
+            left: 0.7rem;
+            top: 0.4rem;
+            bottom: 0.4rem;
+            width: 2px;
+            background: #dee2e6;
+        }
+        .timeline-item { position: relative; margin-bottom: 1rem; }
+        .timeline-item:last-child { margin-bottom: 0; }
+        .timeline-dot {
+            position: absolute;
+            left: -1.55rem;
+            top: 0.35rem;
+            width: 1.35rem;
+            height: 1.35rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+        }
+        .timeline-descripcion { white-space: pre-line; }
+        .minors-grid .avatar-menor { border: 2px solid #dee2e6; }
+    </style>
+</head>
+<body class="bg-light">
+<%- include('../partials/navbar.ejs') -%>
+<main id="contenido" class="container py-5 bitacora">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <p class="text-primary fw-semibold mb-1">Panel del encargado</p>
+            <h1 class="fw-bold mb-1">Bitácora del día</h1>
+            <p class="text-muted mb-0">
+                Hora del servidor: <strong><%= horaServidor %></strong> · Día consultado: <strong><%= fechaSeleccionada %></strong>
+            </p>
+        </div>
+        <a href="/encargado/grupo" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a mi grupo</a>
+    </div>
+
+    <% if (!grupo) { %>
+        <div class="alert alert-warning" role="alert">
+            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+            No tienes un grupo asignado. Un administrativo debe asignarte uno para usar la bitácora.
+        </div>
+    <% } else { %>
+        <div class="alert alert-info d-flex flex-wrap align-items-center gap-2">
+            <span class="badge bg-primary"><%= grupo.clave %></span>
+            <span><strong><%= grupo.nombre %></strong></span>
+            <span class="text-muted small">Los registros de días anteriores y las jornadas cerradas son de solo lectura.</span>
+        </div>
+
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body">
+                <form class="row g-2 align-items-end" method="GET" action="/encargado/bitacora">
+                    <div class="col-12 col-sm-auto">
+                        <label class="form-label fw-semibold" for="fechaBitacora">Consultar otro día</label>
+                        <input class="form-control" type="date" id="fechaBitacora" name="fecha"
+                               value="<%= fechaSeleccionada %>" max="<%= hoy %>">
+                    </div>
+                    <div class="col-12 col-sm-auto">
+                        <button class="btn btn-primary" type="submit"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Ver bitácora</button>
+                        <a class="btn btn-outline-secondary" href="/encargado/bitacora">Hoy</a>
+                    </div>
+                    <% if (fechasConRegistros.length) { %>
+                        <div class="col-12">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                <span class="text-muted small">Días con registros:</span>
+                                <% fechasConRegistros.forEach((dia) => { %>
+                                    <a class="badge bg-light text-dark border text-decoration-none"
+                                       href="/encargado/bitacora?fecha=<%= dia.fecha %>">
+                                        <%= dia.fecha %> · <%= dia.total %>
+                                    </a>
+                                <% }); %>
+                            </div>
+                        </div>
+                    <% } %>
+                </form>
+            </div>
+        </div>
+
+        <% if (soloLectura) { %>
+            <div class="alert alert-warning d-flex align-items-start gap-2" role="status">
+                <i class="bi bi-lock-fill mt-1" aria-hidden="true"></i>
+                <div>
+                    <strong>Bitácora en solo lectura.</strong>
+                    <div><%= motivoSoloLectura %></div>
+                    <% if (cierre) { %>
+                        <div class="small text-muted mt-1">
+                            Cerrada a las <%= cierre.hora_cierre %><%= cierre.cerrada_por_nombre ? ' por ' + cierre.cerrada_por_nombre : '' %>.
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+        <% } %>
+
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-lg-3">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+                        <p class="text-muted small mb-1">Registros del día</p>
+                        <p class="h3 fw-bold mb-0"><%= resumen.total %></p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+                        <p class="text-muted small mb-1">Actividades</p>
+                        <p class="h3 fw-bold text-primary mb-0"><%= resumen.actividades %></p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+                        <p class="text-muted small mb-1">Accidentes</p>
+                        <p class="h3 fw-bold <%= resumen.accidentes ? 'text-danger' : 'text-success' %> mb-0"><%= resumen.accidentes %></p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+                        <p class="text-muted small mb-1">Menores implicados</p>
+                        <p class="h3 fw-bold mb-0"><%= resumen.menores %></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-12 col-xl-7">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <h2 class="h5 mb-0">Línea de tiempo</h2>
+                        <span class="badge <%= cierre ? 'bg-secondary' : 'bg-success' %>">
+                            <%= cierre ? 'Cerrada' : 'Abierta' %>
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <% if (!registros.length) { %>
+                            <div class="text-center text-muted py-5">
+                                <i class="bi bi-journal-x fs-1 d-block mb-2" aria-hidden="true"></i>
+                                No hay actividades ni accidentes registrados para este día.
+                            </div>
+                        <% } else { %>
+                            <div class="timeline">
+                                <% registros.forEach((registro) => { %>
+                                    <div class="timeline-item">
+                                        <span class="timeline-dot text-white <%= registro.tipo === 'accidente' ? 'bg-danger' : 'bg-primary' %>">
+                                            <i class="bi <%= registro.icono %>" aria-hidden="true"></i>
+                                        </span>
+                                        <div class="card shadow-sm <%= registro.tipo === 'accidente' ? 'border-start border-danger border-3' : 'border-0' %>">
+                                            <div class="card-body">
+                                                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                                    <span class="fw-bold"><%= registro.hora_evento || registro.hora_registro %></span>
+                                                    <span class="badge <%= registro.tipoBadge %>"><%= registro.tipoLabel %></span>
+                                                    <% if (registro.tipoActividadLabel) { %>
+                                                        <span class="badge bg-secondary"><%= registro.tipoActividadLabel %></span>
+                                                    <% } %>
+                                                    <span class="text-muted small ms-auto">Registrado <%= registro.hora_registro %></span>
+                                                </div>
+                                                <div class="d-flex align-items-center gap-2 mb-2">
+                                                    <% if (registro.menor_id) { %>
+                                                        <%- include('../partials/avatarMenor', { menor: { id: registro.menor_id, nombre: registro.menor }, tamano: 34 }) -%>
+                                                        <span class="fw-semibold"><%= registro.menor %></span>
+                                                    <% } else { %>
+                                                        <span class="badge bg-light text-dark border"><i class="bi bi-people me-1" aria-hidden="true"></i>Grupo completo</span>
+                                                    <% } %>
+                                                </div>
+                                                <p class="mb-0 timeline-descripcion"><%= registro.descripcion %></p>
+
+                                                <% if (registro.tipo === 'accidente') { %>
+                                                    <hr class="my-3">
+                                                    <dl class="row mb-0 small">
+                                                        <dt class="col-sm-4">Acción tomada</dt>
+                                                        <dd class="col-sm-8"><%= registro.accion_tomada || 'Sin registrar' %></dd>
+                                                        <dt class="col-sm-4">Evidencia descriptiva</dt>
+                                                        <dd class="col-sm-8"><%= registro.evidencia || 'Sin evidencia adicional' %></dd>
+                                                        <dt class="col-sm-4">Notificación</dt>
+                                                        <dd class="col-sm-8">
+                                                            <% if (registro.notificacionRequerida) { %>
+                                                                <span class="badge bg-warning text-dark">Requerida</span>
+                                                            <% } else { %>
+                                                                <span class="badge bg-secondary">No requerida</span>
+                                                            <% } %>
+                                                            <% if (registro.notificado_a) { %>
+                                                                <span class="ms-1">a <%= registro.notificado_a %></span>
+                                                            <% } %>
+                                                        </dd>
+                                                        <dt class="col-sm-4">Responsable</dt>
+                                                        <dd class="col-sm-8"><%= registro.encargado_nombre || 'Encargado' %></dd>
+                                                    </dl>
+                                                <% } else { %>
+                                                    <p class="text-muted small mb-0 mt-2">
+                                                        <i class="bi bi-person-badge me-1" aria-hidden="true"></i><%= registro.encargado_nombre || 'Encargado' %>
+                                                    </p>
+                                                <% } %>
+                                            </div>
+                                        </div>
+                                    </div>
+                                <% }); %>
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-xl-5">
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white"><h2 class="h6 mb-0"><i class="bi bi-people me-1" aria-hidden="true"></i>Menores del grupo</h2></div>
+                    <div class="card-body minors-grid">
+                        <% if (!menores.length) { %>
+                            <p class="text-muted mb-0">El grupo todavía no tiene menores activos.</p>
+                        <% } else { %>
+                            <div class="d-flex flex-wrap gap-3">
+                                <% menores.forEach((menor) => { %>
+                                    <div class="text-center" style="width: 84px;">
+                                        <%- include('../partials/avatarMenor', { menor, tamano: 56 }) -%>
+                                        <div class="small mt-1 text-truncate" title="<%= menor.nombre %>"><%= menor.nombre %></div>
+                                    </div>
+                                <% }); %>
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+
+                <% if (esHoy) { %>
+                    <div class="card shadow-sm border-0 mb-4">
+                        <div class="card-header bg-white"><h2 class="h6 mb-0"><i class="bi bi-lock me-1" aria-hidden="true"></i>Cierre de la jornada</h2></div>
+                        <div class="card-body">
+                            <% if (cierre) { %>
+                                <p class="mb-1"><span class="badge bg-secondary">Jornada cerrada</span></p>
+                                <p class="text-muted small mb-0">
+                                    Cerrada a las <strong><%= cierre.hora_cierre %></strong><%= cierre.cerrada_por_nombre ? ' por ' + cierre.cerrada_por_nombre : '' %>.
+                                    Los registros de hoy ya no admiten cambios.
+                                </p>
+                            <% } else { %>
+                                <p class="text-muted small"><%= mensajeCierre %></p>
+                                <button type="button" class="btn btn-dark w-100" id="cerrarBitacora" <%= puedeCerrar ? '' : 'disabled' %>>
+                                    <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>Cerrar bitácora de hoy
+                                </button>
+                                <% if (!puedeCerrar) { %>
+                                    <p class="text-muted small mb-0 mt-2">
+                                        Hora actual del servidor: <strong><%= horaServidor %></strong>.
+                                    </p>
+                                <% } %>
+                            <% } %>
+                        </div>
+                    </div>
+                <% } %>
+
+                <% if (!soloLectura) { %>
+                    <div class="card shadow-sm border-0">
+                        <div class="card-header bg-white text-danger"><h2 class="h6 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Registrar accidente</h2></div>
+                        <div class="card-body">
+                            <form id="accidenteForm">
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold" for="accidenteMenor">Menor afectado</label>
+                                    <select class="form-select" id="accidenteMenor" name="menor_id" required>
+                                        <option value="">Seleccionar menor</option>
+                                        <% menores.forEach((menor) => { %>
+                                            <option value="<%= menor.id %>"><%= menor.nombre %></option>
+                                        <% }); %>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold" for="accidenteHora">Hora del accidente</label>
+                                    <input class="form-control" type="time" id="accidenteHora" name="hora_evento">
+                                    <div class="form-text">Si se deja vacía se usa la hora del servidor.</div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold" for="accidenteDescripcion">Descripción del accidente</label>
+                                    <textarea class="form-control" id="accidenteDescripcion" name="descripcion"
+                                              rows="3" maxlength="500" minlength="5" required
+                                              placeholder="Qué ocurrió, dónde y cómo"></textarea>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold" for="accidenteAccion">Acción tomada</label>
+                                    <textarea class="form-control" id="accidenteAccion" name="accion_tomada"
+                                              rows="2" maxlength="500" minlength="3" required
+                                              placeholder="Atención brindada y avisos realizados"></textarea>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold" for="accidenteEvidencia">Evidencia descriptiva</label>
+                                    <textarea class="form-control" id="accidenteEvidencia" name="evidencia"
+                                              rows="2" maxlength="500"
+                                              placeholder="Testigos, ubicación o evidencia disponible"></textarea>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold" for="accidenteNotificadoA">Notificado a</label>
+                                    <input class="form-control" type="text" id="accidenteNotificadoA" name="notificado_a"
+                                           maxlength="150" placeholder="Tutor, dirección o enfermería">
+                                </div>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" id="accidenteNotificacion"
+                                           name="notificacion_requerida" checked>
+                                    <label class="form-check-label" for="accidenteNotificacion">Notificación requerida</label>
+                                </div>
+                                <button class="btn btn-danger w-100" type="submit">
+                                    <i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i>Registrar accidente
+                                </button>
+                                <p class="text-muted small mb-0 mt-2">
+                                    Este registro es obligatorio para cerrar el día del menor afectado.
+                                </p>
+                            </form>
+                        </div>
+                    </div>
+                <% } %>
+            </div>
+        </div>
+    <% } %>
+</main>
+<%- include('../partials/footer.ejs') -%>
+<script>
+const avisarRespuesta = async (response) => {
+    const result = await response.json().catch(() => ({}));
+    if (response.ok) {
+        await Swal.fire('Guardado', result.message || 'Registro guardado.', 'success');
+        location.reload();
+        return;
+    }
+    let mensaje = result.error || 'No se pudo guardar el registro.';
+    if (Array.isArray(result.bloqueos) && result.bloqueos.length) {
+        mensaje += ' Menores pendientes: ' + result.bloqueos.join(', ') + '.';
+    }
+    await Swal.fire('No se pudo guardar', mensaje, 'error');
+};
+
+const enviarFormulario = async (form, url) => {
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+        const datos = Object.fromEntries(new FormData(form));
+        const checkbox = form.querySelector('[name="notificacion_requerida"]');
+        if (checkbox) datos.notificacion_requerida = checkbox.checked;
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(datos)
+        });
+        await avisarRespuesta(response);
+    } catch (error) {
+        await Swal.fire('Error', 'No se pudo conectar con el servidor', 'error');
+    } finally {
+        button.disabled = false;
+    }
+};
+
+const accidenteForm = document.getElementById('accidenteForm');
+if (accidenteForm) {
+    accidenteForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        enviarFormulario(accidenteForm, '/encargado/bitacora/accidentes');
+    });
+}
+
+const cerrarBoton = document.getElementById('cerrarBitacora');
+if (cerrarBoton) {
+    cerrarBoton.addEventListener('click', async () => {
+        const confirmacion = await Swal.fire({
+            title: '¿Cerrar la bitácora de hoy?',
+            text: 'Después del cierre, la jornada queda en solo lectura y no admite cambios.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, cerrar',
+            cancelButtonText: 'Cancelar'
+        });
+        if (!confirmacion.isConfirmed) return;
+        cerrarBoton.disabled = true;
+        try {
+            const response = await fetch('/encargado/bitacora/cerrar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fecha: '<%= fechaSeleccionada %>' })
+            });
+            await avisarRespuesta(response);
+        } catch (error) {
+            await Swal.fire('Error', 'No se pudo conectar con el servidor', 'error');
+            cerrarBoton.disabled = false;
+        }
+    });
+}
+</script>
+</body>
+</html>

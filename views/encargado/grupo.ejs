@@ -3,17 +3,52 @@
 <head>
     <title>Mi grupo - TastyApp</title>
     <%- include('../partials/head.ejs') -%>
+    <style>
+        /* Avatar circular para las tarjetas de menores del encargado. */
+        .avatar-card {
+            width: 96px;
+            height: 96px;
+            margin: 0 auto 1rem;
+            border-radius: 50%;
+            background-color: #f8f9fa;
+            border: 3px solid #dee2e6;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .avatar-card .avatar-foto-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .avatar-card .avatar-foto-icon {
+            font-size: 2.5rem;
+            color: #adb5bd;
+        }
+
+        .avatar-card--masculino {
+            border-color: #0d6efd;
+        }
+
+        .avatar-card--femenino {
+            border-color: #ec4899;
+        }
+    </style>
 </head>
 <body class="bg-light">
 <%- include('../partials/navbar.ejs') -%>
-<main class="container py-5">
+<main id="contenido" class="container py-5">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <p class="text-primary fw-semibold mb-1">Panel del encargado</p>
             <h1 class="fw-bold mb-1">Mi grupo</h1>
             <p class="text-muted mb-0">Solo se muestran los menores activos del grupo que tienes asignado.</p>
         </div>
-        <a href="/encargado/autorizaciones" class="btn btn-outline-secondary">Ir a autorizaciones</a>
+        <a href="/encargado/actividades" class="btn btn-outline-secondary"><i class="bi bi-journal-text me-1"></i>Bitácora de actividades</a>
     </div>
 
     <% if (!grupo) { %>
@@ -38,38 +73,48 @@
 
         <div class="card shadow-sm border-0">
             <div class="card-header bg-white"><h2 class="h5 mb-0">Menores del grupo</h2></div>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Menor</th>
-                            <th>Edad</th>
-                            <th>Fecha de nacimiento</th>
-                            <th>Alerta de egreso</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <% if (!menores.length) { %>
-                            <tr><td colspan="4" class="text-center text-muted py-4">El grupo todavía no tiene menores activos.</td></tr>
-                        <% } %>
+            <div class="card-body">
+                <% if (!menores.length) { %>
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-people fs-1 d-block mb-2"></i>
+                        El grupo todavía no tiene menores activos.
+                    </div>
+                <% } else { %>
+                    <div class="row g-3">
                         <% menores.forEach((menor) => { %>
-                            <tr>
-                                <td class="fw-semibold"><%= menor.nombre %></td>
-                                <td><%= menor.edadTexto %></td>
-                                <td><%= menor.fecha_nacimiento %></td>
-                                <td>
-                                    <% if (menor.edadMeses >= 36 && menor.egreso) { %>
-                                        <span class="badge <%= menor.egreso.estado === 'egreso_kinder' ? 'bg-danger' : 'bg-warning text-dark' %>">
-                                            <%= menor.egreso.mensaje %>
-                                        </span>
-                                    <% } else { %>
-                                        <span class="text-muted">—</span>
-                                    <% } %>
-                                </td>
-                            </tr>
+                            <% const sexo = String(menor.sexo || "").trim().toLowerCase(); %>
+                            <% const sexoKey = sexo === "masculino" || sexo === "femenino" ? sexo : "neutral"; %>
+                            <div class="col-12 col-sm-6 col-xl-4">
+                                <div class="card shadow-sm h-100">
+                                    <div class="card-body text-center p-4">
+                                        <div class="avatar-card avatar-card--<%= sexoKey %>">
+                                            <% if (menor.foto) { %>
+                                                <img class="avatar-foto-img" src="<%= menor.foto %>" alt="Foto de <%= menor.nombre %>">
+                                            <% } else { %>
+                                                <i class="bi bi-person avatar-foto-icon" aria-hidden="true"></i>
+                                                <span class="visually-hidden">Foto de <%= menor.nombre %></span>
+                                            <% } %>
+                                        </div>
+                                        <h3 class="h5 fw-semibold mb-1"><%= menor.nombre %></h3>
+                                        <p class="text-muted mb-3">Edad: <%= menor.edadTexto %></p>
+                                        <ul class="list-unstyled mb-0">
+                                            <li class="text-muted">Nacimiento: <%= menor.fecha_nacimiento %></li>
+                                            <li class="mt-2">
+                                                <% if (menor.edadMeses >= 36 && menor.egreso) { %>
+                                                    <span class="badge <%= menor.egreso.estado === 'egreso_kinder' ? 'bg-danger' : 'bg-warning text-dark' %>">
+                                                        <%= menor.egreso.mensaje %>
+                                                    </span>
+                                                <% } else { %>
+                                                    <span class="text-muted">—</span>
+                                                <% } %>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
                         <% }); %>
-                    </tbody>
-                </table>
+                    </div>
+                <% } %>
             </div>
         </div>
     <% } %>
