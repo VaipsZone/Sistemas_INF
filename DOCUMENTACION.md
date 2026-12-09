@@ -1371,6 +1371,26 @@ la única fuente documental del repositorio.
 `ensureSchema()` compara `schema_version`: si la base está al día no vuelve a
 consultar `INFORMATION_SCHEMA`.
 
+### Ejecución con Docker
+
+1. Copia `.env.example` a `.env` y cambia las contraseñas y `BETTER_AUTH_SECRET`.
+2. Desde la raíz del repositorio ejecuta:
+
+   ```bash
+   docker compose up --build
+   ```
+
+   La aplicación queda en `http://localhost:3000`. Compose espera a que MySQL
+   esté saludable, aplica las migraciones y carga el seed demo antes de iniciar
+   la aplicación. Los datos persisten en el volumen `mysql_data`; el SQL inicial
+   solo se ejecuta al crear un volumen vacío. Para detener: `docker compose down`.
+   **No uses `docker compose down -v` si necesitas conservar los datos.**
+
+El seed contiene usuarios de demostración y contraseñas conocidas (ver abajo);
+no publiques el servicio con esas credenciales. El contenedor usa Better Auth
+con sesiones y autorización por rol, no JWT. Por tanto, el requisito JWT del PDF
+no está cumplido por esta implementación y requiere un cambio funcional aparte.
+
 ## Credenciales demo
 
 Contraseña del personal: `TastyApp2026!`.

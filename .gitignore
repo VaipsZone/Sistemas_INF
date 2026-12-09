@@ -41,6 +41,16 @@ build/Release
 node_modules/
 jspm_packages/
 
+# Local agent/editor state
+.serena/
+.vscode/
+.idea/
+
+# Local OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
 # Snowpack dependency directory (https://snowpack.dev/)
 web_modules/
 
@@ -137,6 +147,12 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# This repository and its Dockerfile use npm; keep the npm lockfile canonical.
+pnpm-lock.yaml
+
+# Attached evaluation/reference copy; the project keeps its own tracked PDFs.
+/PF.pdf
 
 # Markdown documentation: only the consolidated file stays tracked
 *.md
